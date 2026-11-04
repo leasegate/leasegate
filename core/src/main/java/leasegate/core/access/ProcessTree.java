@@ -8,27 +8,36 @@ import java.util.*;
 /// while a grant is live is a known, accepted looseness -- the anchor still dies when it closes).
 public final class ProcessTree {
 
-    final Map<Long, List<ProcessHandle>> kids = new HashMap<>();
+    /// parent pid -> child pids.
+    final Map<Long, List<Long>> kids = new HashMap<>();
 
+    /// On Windows ONE Toolhelp32 snapshot gives every parent pid at once. The portable route below
+    /// asks ProcessHandle.parent() of each process, which on Windows takes a snapshot of its own per
+    /// call, about 25 ms each: 5 to 8 seconds with ~340 processes, paid on every lease call (PRP 32).
+    /// Never call parent() in a loop over all processes on a request path.
     public static ProcessTree snapshot() {
         var tree = new ProcessTree();
+        var fast = WinProcessTable.childrenByParent();
+        if (fast.isPresent()) { tree.kids.putAll(fast.get()); return tree; }
         for (var p : ProcessHandle.allProcesses().toList())
-            p.parent().ifPresent(par -> tree.kids.computeIfAbsent(par.pid(), k -> new ArrayList<>()).add(p));
+            p.parent().ifPresent(par -> tree.kids.computeIfAbsent(par.pid(), k -> new ArrayList<>()).add(p.pid()));
         return tree;
     }
 
     public int descendantCount(long pid) {
         var n = 0;
+        var seen = new HashSet<Long>(); // a reused pid can make a loop in a snapshot; never walk one twice
+        seen.add(pid);
         var stack = new ArrayDeque<Long>();
         stack.push(pid);
         while (!stack.isEmpty())
-            for (var c : kids.getOrDefault(stack.pop(), List.of())) { n++; stack.push(c.pid()); }
+            for (var c : kids.getOrDefault(stack.pop(), List.of())) if (seen.add(c)) { n++; stack.push(c); }
         return n;
     }
 
     public List<String> childImageNames(long pid) {
         return kids.getOrDefault(pid, List.of()).stream()
-            .map(c -> c.info().command().orElse("").toLowerCase())
+            .map(c -> ProcessHandle.of(c).map(h -> h.info().command().orElse("")).orElse("").toLowerCase())
             .map(c -> { var i = Math.max(c.lastIndexOf('\\'), c.lastIndexOf('/')); return i < 0 ? c : c.substring(i + 1); })
             .toList();
     }
@@ -37,8 +46,8 @@ public final class ProcessTree {
     public record RawLink(long pid, String imagePath, java.util.Optional<java.time.Instant> startInstant) {}
 
     /// The pure parent-pid walk, with NO full-system enumeration first -- call this before
-    /// ProcessTree.snapshot(), not after. Measured on this machine: allProcesses() (which snapshot()
-    /// needs, to compute descendant counts) takes 60-70ms even with only ~400 processes running.
+    /// ProcessTree.snapshot(), not after. Measured on this machine: a full process enumeration (which snapshot()
+    /// needs, to compute descendant counts) takes some 5 ms through Toolhelp32 (60-70 ms through ProcessHandle.allProcesses(), 5+ seconds with parent() on each).
     /// That is long enough for a genuinely short-lived shell wrapper -- one that exists only to
     /// fork/exec the next stage of a pipeline -- to have already exited by the time the walk would
     /// otherwise begin, permanently truncating the chain above it (a dead process's parent can no
