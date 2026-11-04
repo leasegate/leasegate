@@ -76,7 +76,7 @@ final class TrustWindow<S extends Scope<S>> {
         var scene = frame.scene(root);
         arming.guard(scene);
         scene.addEventFilter(KeyEvent.KEY_PRESSED, this::onKey);
-        stage.setTitle(brand.product().toUpperCase() + ": trust " + t.imageName() + " for hours");
+        stage.setTitle(brand.shown() + ": trust " + t.imageName() + " for hours");
         stage.show();
         stage.toFront();
         passphrase.requestFocus();

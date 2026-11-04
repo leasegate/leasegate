@@ -82,7 +82,7 @@ final class ApprovalWindow<S extends Scope<S>> {
         var scene = frame.scene(root);
         arming.guard(scene);
         scene.addEventFilter(KeyEvent.KEY_PRESSED, this::onKey);
-        stage.setTitle(brand.product().toUpperCase() + ": request from " + r.app());
+        stage.setTitle(brand.shown() + ": request from " + r.app());
         stage.show();
         stage.toFront();
     }

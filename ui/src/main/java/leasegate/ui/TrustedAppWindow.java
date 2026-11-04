@@ -67,7 +67,7 @@ final class TrustedAppWindow<S extends Scope<S>> {
         var scene = frame.scene(root);
         arming.guard(scene);
         scene.addEventFilter(KeyEvent.KEY_PRESSED, this::onKey);
-        stage.setTitle(brand.product().toUpperCase() + ": trusted app " + r.declared().name());
+        stage.setTitle(brand.shown() + ": trusted app " + r.declared().name());
         stage.show();
         stage.toFront();
         passphrase.requestFocus();

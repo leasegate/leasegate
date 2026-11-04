@@ -14,7 +14,16 @@ import javafx.scene.layout.VBox;
 /// band in that gate's own colour, with its icon and its name (see GateFrame). Several gates run
 /// side by side and their windows are otherwise alike; a human who approves out of habit should at
 /// least see, before anything else, which gate is asking.
-public record Brand(String product, String color, GateIcons icons) {
+public record Brand(String product, String color, GateIcons icons, boolean keepCase) {
+
+    /// A gate in the usual look: its name in capitals.
+    public Brand(String product, String color, GateIcons icons) { this(product, color, icons, false); }
+
+    /// The name as a header or a window title shows it: in capitals, unless the app opted to keep its own spelling (`keepCase`, e.g. WhatsappFx).
+    public String shown() { return shown(product); }
+
+    /// Any name (the rules' product name, say) the same way.
+    public String shown(String name) { return keepCase ? name : name.toUpperCase(); }
 
     /// The large light picture, for the band, the logo and the tray menu (all on a light plate).
     public Image icon() { return icons.header(); }
@@ -53,7 +62,7 @@ public record Brand(String product, String color, GateIcons icons) {
         var plate = new StackPane(view);
         plate.setPadding(new Insets(3));
         plate.setStyle("-fx-background-color: white; -fx-background-radius: 10;");
-        var name = new Label(product.toUpperCase());
+        var name = new Label(shown());
         name.setStyle("-fx-font-size: 22; -fx-font-weight: bold; -fx-text-fill: white;");
         var sub = new Label(subtitle);
         sub.setStyle("-fx-font-size: 11; -fx-text-fill: white;");

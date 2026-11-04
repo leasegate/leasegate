@@ -35,6 +35,7 @@ public final class TrayMenu {
 
     final Image icon;
     final String title, color;
+    final boolean keepCase;
     final Supplier<String> status;
     final Supplier<List<MenuItem>> items;
     Stage owner, stage;
@@ -48,8 +49,14 @@ public final class TrayMenu {
 
     /// `color` is a CSS colour (#2e6da8); `status` is the line under the title, null for none.
     public TrayMenu(Image icon, String title, String color, Supplier<String> status, Supplier<List<MenuItem>> items) {
+        this(icon, title, false, color, status, items);
+    }
+
+    /// `keepCase` shows the title as written; by default it is shown in capitals.
+    public TrayMenu(Image icon, String title, boolean keepCase, String color, Supplier<String> status, Supplier<List<MenuItem>> items) {
         this.icon = icon;
         this.title = title;
+        this.keepCase = keepCase;
         this.color = color;
         this.status = status;
         this.items = items;
@@ -177,7 +184,7 @@ public final class TrayMenu {
         var plate = new StackPane(view);
         plate.setPadding(new Insets(2));
         plate.setStyle("-fx-background-color: white; -fx-background-radius: 7;");
-        var name = new Label(title.toUpperCase());
+        var name = new Label(keepCase ? title : title.toUpperCase());
         name.setStyle("-fx-font-size: 15; -fx-font-weight: bold; -fx-text-fill: white;");
         statusLine = new Label();
         statusLine.setStyle("-fx-font-size: 11; -fx-text-fill: white;");

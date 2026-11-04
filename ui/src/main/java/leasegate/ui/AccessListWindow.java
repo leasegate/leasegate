@@ -54,7 +54,7 @@ public final class AccessListWindow<S extends Scope<S>> {
         rows.refresh();
         var scene = frame.scene(root);
         scene.setOnKeyPressed(e -> { if (e.getCode() == KeyCode.ESCAPE) stage.hide(); });
-        stage.setTitle(product().toUpperCase() + ": access");
+        stage.setTitle(brand.shown(product()) + ": access");
         stage.show();
     }
 

@@ -67,7 +67,7 @@ final class TrustedUnlockWindow {
             if (e.getCode() == KeyCode.F2) { submit(); e.consume(); }
             else if (e.getCode() == KeyCode.ESCAPE) { answer(false); e.consume(); }
         });
-        stage.setTitle(brand.product().toUpperCase() + ": open " + approval.appName());
+        stage.setTitle(brand.shown() + ": open " + approval.appName());
         stage.show();
         stage.toFront();
         passphrase.requestFocus();

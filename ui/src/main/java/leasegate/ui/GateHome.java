@@ -68,7 +68,7 @@ public final class GateHome<S extends Scope<S>> {
         stage.setOnShown(e -> ticker.play());
         stage.setOnHidden(e -> ticker.stop());
         refresh();
-        stage.setTitle(brand.product().toUpperCase());
+        stage.setTitle(brand.shown());
         stage.show();
     }
 

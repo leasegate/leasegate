@@ -50,7 +50,7 @@ public final class TrayShell<S extends Scope<S>> {
         this.quitLabel = "Quit " + product();
         this.homepage = "https://github.com/leasegate/" + product();
         this.home = new GateHome<>(this);
-        this.popup = new TrayMenu(brand.icon(), product(), brand.color(), statusLine, this::menu);
+        this.popup = new TrayMenu(brand.icon(), product(), brand.keepCase(), brand.color(), statusLine, this::menu);
         blanketItem = item(blanketLabel(), this::onBlanketModeClicked);
         blanketExtendItem = item("Extend blanket mode…", this::onBlanketExtendClicked);
         revokeItem = item("Revoke every attested approval now", () -> {

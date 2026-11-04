@@ -226,7 +226,7 @@ public final class GateFrame {
         repaint.run();
 
         stage.setScene(scene);
-        stage.setTitle(brand.product().toUpperCase() + ": " + subtitle);
+        stage.setTitle(brand.shown() + ": " + subtitle);
         stage.getIcons().setAll(brand.icons().window(TaskbarTheme.isDark()));
         // the taskbar's light/dark theme can change while the window is open; the listener lives as long as the stage
         javafx.beans.value.ChangeListener<Boolean> theme = (o, was, dark) -> stage.getIcons().setAll(brand.icons().window(dark));

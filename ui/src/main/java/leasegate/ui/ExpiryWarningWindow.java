@@ -66,7 +66,7 @@ public final class ExpiryWarningWindow {
             if (k.getCode() == KeyCode.F2) extend.run();
             else if (k.getCode() == KeyCode.ESCAPE) stage.close();
         });
-        stage.setTitle(brand.product().toUpperCase() + ": approval ending");
+        stage.setTitle(brand.shown() + ": approval ending");
         stage.show();
     }
 
