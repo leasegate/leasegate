@@ -26,12 +26,14 @@ jobs:
       - name: build
         run: mvn -B -q -DskipTests package dependency:build-classpath -Dmdep.outputFile=target/cp.txt -Dmdep.includeScope=test
       - name: core trials
+        if: success() || failure()
         run: |
           cp="core/target/test-classes;core/target/classes;$(cat core/target/cp.txt)"
           java --enable-native-access=ALL-UNNAMED -cp "$cp" leasegate.core.trial.CapsByCategoryTrial
           java --enable-native-access=ALL-UNNAMED -cp "$cp" leasegate.core.trial.AnchorSuggestionTrial
           java --enable-native-access=ALL-UNNAMED -cp "$cp" leasegate.core.trial.PresenceTrial
       - name: frame trials
+        if: success() || failure()
         run: |
           cp="frame/target/test-classes;frame/target/classes;$(cat frame/target/cp.txt)"
           java --enable-native-access=ALL-UNNAMED -cp "$cp" leasegate.frame.InjectedRuleTrial
@@ -39,22 +41,28 @@ jobs:
           java --enable-native-access=ALL-UNNAMED -cp "$cp" leasegate.frame.ArmingClicksTrial
           java --enable-native-access=ALL-UNNAMED -cp "$cp" leasegate.frame.RobotOriginTrial
       - name: ui off-screen trials
+        if: success() || failure()
         run: |
           cp="ui/target/test-classes;ui/target/classes;$(cat ui/target/cp.txt)"
           java --enable-native-access=ALL-UNNAMED -cp "$cp" leasegate.ui.MouseChoiceTrial
           java --enable-native-access=ALL-UNNAMED -cp "$cp" leasegate.ui.PresenceWindowTrial
           java --enable-native-access=ALL-UNNAMED -cp "$cp" leasegate.ui.FitTrial
       - name: ui InjectedInputTrial (attacks by a local program)
+        if: success() || failure()
         run: java --enable-native-access=ALL-UNNAMED -cp "ui/target/test-classes;ui/target/classes;$(cat ui/target/cp.txt)" leasegate.ui.InjectedInputTrial
       - name: ui FitTrial on the 1024x768 screen
+        if: success() || failure()
         run: |
           mkdir -p shots
           java --enable-native-access=ALL-UNNAMED -cp "ui/target/test-classes;ui/target/classes;$(cat ui/target/cp.txt)" leasegate.ui.FitTrial --show shots/fit
       - name: ui RealClickTrial
+        if: success() || failure()
         run: java --enable-native-access=ALL-UNNAMED -cp "ui/target/test-classes;ui/target/classes;$(cat ui/target/cp.txt)" leasegate.ui.RealClickTrial shots/real
       - name: ui KeyDisciplineTrial
+        if: success() || failure()
         run: java --enable-native-access=ALL-UNNAMED -cp "ui/target/test-classes;ui/target/classes;$(cat ui/target/cp.txt)" leasegate.ui.KeyDisciplineTrial
       - name: ui PresenceRunnerTrial (locks the session last)
+        if: success() || failure()
         run: java --enable-native-access=ALL-UNNAMED -cp "ui/target/test-classes;ui/target/classes;$(cat ui/target/cp.txt)" leasegate.ui.PresenceRunnerTrial --lock
       - uses: actions/upload-artifact@v4
         if: always()

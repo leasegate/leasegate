@@ -33,7 +33,8 @@ final class WinHooks {
     static volatile long hwnd;
     static volatile boolean locked;
     static Thread thread;
-    static MemorySegment keyboardHook = NULL, mouseHook = NULL, keyboardProc, mouseProc;
+    static volatile MemorySegment keyboardHook = NULL, mouseHook = NULL;
+    static MemorySegment keyboardProc, mouseProc;
 
     static synchronized void acquire() {
         if (users++ > 0) return;

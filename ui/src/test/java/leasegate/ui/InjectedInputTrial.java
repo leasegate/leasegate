@@ -44,7 +44,17 @@ public final class InjectedInputTrial {
         attack(w, scene, "a robot's F2 (SendInput, this process)", () -> fx(() -> { var r = new Robot(); r.keyPress(KeyCode.F2); r.keyRelease(KeyCode.F2); return null; }));
         System.out.println("      the hooks saw the last F2 as: " + hookF2());
         attack(w, scene, "SendKeys F2 from another process", () -> ps("(New-Object -ComObject WScript.Shell).SendKeys('{F2}')"));
-        attack(w, scene, "WM_KEYDOWN F2 posted straight to the window", () -> ps(POST.replace("HWND", Long.toString(hwnd))));
+        var posted = postedReachesJavaFx();
+        front(w.stage);
+        var before = fx(() -> PhysicalInput.ignored(scene));
+        System.out.println("      PostMessage to the approval window: " + ps(POST.replace("HWND", Long.toString(hwnd))).strip());
+        sleep(900);
+        var after = fx(() -> PhysicalInput.ignored(scene));
+        System.out.println("      WM_KEYDOWN F2 posted straight to the window: ignored " + (after - before) + " event(s), last GetCurrentInputMessageSource "
+            + Integer.toHexString((int) field(null, "leasegate.frame.WinInput", "last")));
+        check("WM_KEYDOWN F2 posted straight to the window approves nothing", !fx(() -> w.decided));
+        if (posted) check("WM_KEYDOWN F2 posted straight to the window reached it (as it reaches a plain window) and was ignored", after > before);
+        else System.out.println("      (JavaFX did not take a posted WM_KEYDOWN even in a plain window: that way in does not exist here)");
         attack(w, scene, "a robot's click on Approve", () -> fx(() -> {
             var b = approve.localToScreen(approve.getBoundsInLocal());
             var r = new Robot();
@@ -96,6 +106,26 @@ public final class InjectedInputTrial {
         check(what + " reached the window and was ignored", after > before);
     }
 
+    /// Control: does a WM_KEYDOWN posted to a plain (unguarded) gate window reach its scene at all?
+    static boolean postedReachesJavaFx() {
+        var seen = new int[1];
+        var plain = fx(() -> {
+            var f = new leasegate.frame.GateFrame(GIT, "a plain window");
+            var s = f.scene(new StackPane(new javafx.scene.control.Label("plain")));
+            s.addEventFilter(javafx.scene.input.KeyEvent.KEY_PRESSED, e -> { if (e.getCode() == KeyCode.F2) seen[0]++; });
+            f.stage.show();
+            return f;
+        });
+        sleep(1000);
+        var hwnd = (long) field(plain, "hwnd");
+        System.out.println("      PostMessage to a plain window (hwnd " + hwnd + "): " + ps(POST.replace("HWND", Long.toString(hwnd))).strip());
+        sleep(900);
+        fx(() -> { plain.stage.close(); return null; });
+        check("control: the plain window's own handle was found", hwnd != 0);
+        System.out.println("      control: a posted WM_KEYDOWN F2 reached the plain window's scene " + seen[0] + " time(s)");
+        return seen[0] > 0;
+    }
+
     static void front(Stage s) {
         fx(() -> { s.toFront(); s.requestFocus(); return null; });
         sleep(400);
@@ -103,8 +133,8 @@ public final class InjectedInputTrial {
 
     static final String POST = "$s = '[DllImport(\"user32.dll\")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);';"
         + " $u = Add-Type -MemberDefinition $s -Name P -Namespace W -PassThru;"
-        + " [void]$u::PostMessage([IntPtr]HWND, 0x100, [IntPtr]0x71, [IntPtr]0x003C0001);"
-        + " [void]$u::PostMessage([IntPtr]HWND, 0x101, [IntPtr]0x71, [IntPtr]0xC03C0001); 'posted'";
+        + " $d = $u::PostMessage([IntPtr][int64]HWND, 0x100, [IntPtr][int64]0x71, [IntPtr][int64]3932161);"
+        + " $r = $u::PostMessage([IntPtr][int64]HWND, 0x101, [IntPtr][int64]0x71, [IntPtr][int64]3225157633); \"posted down=$d up=$r\"";
 
     static final String UIA = "Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes;"
         + " $A = [System.Windows.Automation.AutomationElement];"
