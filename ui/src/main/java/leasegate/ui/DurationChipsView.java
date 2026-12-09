@@ -5,13 +5,17 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import javafx.scene.Cursor;
 import javafx.scene.Node;
 import javafx.scene.control.Label;
+import javafx.scene.input.MouseButton;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
 
 /// The chip row. Chips above the current cap are shown struck through and cannot be reached, so
-/// choosing a broader anchor or a wider scope visibly removes the longer durations.
+/// choosing a broader anchor or a wider scope visibly removes the longer durations. A chip within
+/// the cap is chosen with the arrow keys or by clicking it; choosing never approves anything, and
+/// while the window settles (see Arming) its clicks are swallowed before they reach a chip.
 final class DurationChipsView {
 
     final DurationChips.Chip[] chips;
@@ -20,11 +24,13 @@ final class DurationChipsView {
     final Map<Integer, Label> chipNodes = new LinkedHashMap<>();
     int cap, selected;
     String capReason = "";
+    Runnable onChange = () -> {};
 
     DurationChipsView(DurationChips.Chip[] chips) {
         this.chips = chips;
         for (var chip : chips) {
             var l = new Label(chip.label());
+            l.setOnMouseClicked(e -> { if (e.getButton() == MouseButton.PRIMARY) pick(chip.minutes()); });
             chipNodes.put(chip.minutes(), l);
             row.getChildren().add(l);
         }
@@ -33,6 +39,9 @@ final class DurationChipsView {
     }
 
     Node node() { return new VBox(4, capLine, row); }
+
+    /// Runs after the human changes the choice, by key or by click; not after `setCap`.
+    DurationChipsView onChange(Runnable r) { onChange = r; return this; }
 
     void setCap(int capMinutes, Integer requested, String reason) {
         cap = capMinutes;
@@ -47,6 +56,17 @@ final class DurationChipsView {
         var idx = Math.max(0, enabled.indexOf(selected));
         selected = enabled.get(right ? Math.min(idx + 1, enabled.size() - 1) : Math.max(idx - 1, 0));
         render();
+        onChange.run();
+    }
+
+    /// Chooses the chip of `minutes`, as a click on it does. A chip above the cap, or one that is not
+    /// on this row, is refused.
+    boolean pick(int minutes) {
+        if (minutes > cap || !chipNodes.containsKey(minutes)) return false;
+        selected = minutes;
+        render();
+        onChange.run();
+        return true;
     }
 
     int selectedMinutes() { return selected; }
@@ -70,7 +90,9 @@ final class DurationChipsView {
             : "duration: at most " + DurationChips.label(cap) + (capReason.isEmpty() ? "" : ", set by " + capReason));
         for (var chip : chips) {
             var enabled = chip.minutes() <= cap;
-            chipNodes.get(chip.minutes()).setStyle(chip.minutes() == selected ? SELECTED : enabled ? BASE : DISABLED);
+            var l = chipNodes.get(chip.minutes());
+            l.setStyle(chip.minutes() == selected ? SELECTED : enabled ? BASE : DISABLED);
+            l.setCursor(enabled ? Cursor.HAND : Cursor.DEFAULT);
         }
     }
 

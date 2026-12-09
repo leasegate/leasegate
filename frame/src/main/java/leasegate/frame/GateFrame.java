@@ -50,6 +50,8 @@ public final class GateFrame {
     public static void styles(Style dialogs, Style resizable) { dialogStyle = dialogs; resizableStyle = resizable; }
 
     static final boolean MAC = System.getProperty("os.name", "").toLowerCase().contains("mac");
+    /// The scene property holding the window's body (everything under the band), for Arming's mouse guard.
+    static final Object BODY = new Object();
     static final double HALO = 36, EDGE = 6, RADIUS = 12;
 
     public final Stage stage;
@@ -226,6 +228,7 @@ public final class GateFrame {
         repaint.run();
 
         stage.setScene(scene);
+        scene.getProperties().put(BODY, content);
         stage.setTitle(brand.shown() + ": " + subtitle);
         stage.getIcons().setAll(brand.icons().window(TaskbarTheme.isDark()));
         // the taskbar's light/dark theme can change while the window is open; the listener lives as long as the stage

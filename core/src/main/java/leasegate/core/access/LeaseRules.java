@@ -17,6 +17,12 @@ public interface LeaseRules<S extends Scope<S>> {
     /// structural caps; return it unchanged to add nothing.
     default DurationCaps.Result capByScope(DurationCaps.Result base, S scope) { return base; }
 
+    /// The same cap, told which kind of process the chosen anchor is. A gate that lets a narrowly
+    /// scoped request run longer under a long-lived anchor (an agent session, an app) than the hop
+    /// and descendant caps alone allow answers here; the result may be longer than `base`. A session
+    /// root or terminal host stays unselectable whatever this returns. By default it is `capByScope(base, scope)`.
+    default DurationCaps.Result capByScope(DurationCaps.Result base, S scope, AnchorCategory category) { return capByScope(base, scope); }
+
     /// The longest a keyed app may be approved for, by how narrowly it is scoped.
     int keyedMaxMinutes(S scope);
 
@@ -25,6 +31,10 @@ public interface LeaseRules<S extends Scope<S>> {
 
     /// Whether approving this request needs the passphrase typed again (tier 1).
     default boolean needsPassphrase(S scope) { return scope.unscoped(); }
+
+    /// The same question once the human has chosen a duration, so a gate can ask for the passphrase
+    /// only for the long approvals. By default it is `needsPassphrase(scope)`.
+    default boolean needsPassphrase(S scope, int minutes) { return needsPassphrase(scope); }
 
     /// Why this request needs the passphrase, in a sentence the approval window shows beside the
     /// request and in the passphrase prompt. A gate whose passphrase guards something other than

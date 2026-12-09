@@ -6,6 +6,7 @@ import java.util.Optional;
 import java.util.function.Consumer;
 
 import javafx.geometry.Insets;
+import javafx.scene.Scene;
 import javafx.scene.control.*;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
@@ -20,7 +21,7 @@ import leasegate.core.access.*;
 /// One process, and everything it starts, trusted for hours. The whole window takes the colour of
 /// the risk -- green, amber or red -- and changes it as the duration is changed, so how much is
 /// being handed over is seen before anything is read. Approving needs the passphrase, typed into
-/// the box: F2 approves, Esc denies, ←/→ change the duration. Keys are ignored until the window has settled (see Arming), and Enter approves nothing: a stray Enter with the passphrase half-typed elsewhere must not grant hours of trust.
+/// the box: F2 approves, Esc denies, ←/→ or a click on a chip change the duration. Keys and clicks are ignored until the window has settled (see Arming), and Enter approves nothing: a stray Enter with the passphrase half-typed elsewhere must not grant hours of trust.
 final class TrustWindow<S extends Scope<S>> {
 
     final TrustApproval.Request<S> r;
@@ -49,6 +50,15 @@ final class TrustWindow<S extends Scope<S>> {
     }
 
     void show() {
+        build();
+        stage.show();
+        stage.toFront();
+        passphrase.requestFocus();
+    }
+
+    /// Everything but showing it: the window's scene, guarded and wired.
+    Scene build() {
+        chips.onChange(this::paint);
         chips.setCap(TrustApproval.MAX_MINUTES, r.requested().requestedMinutes() == null ? 480 : r.requested().requestedMinutes(),
             "the passphrase");
         band.setMaxWidth(Double.MAX_VALUE);
@@ -68,7 +78,7 @@ final class TrustWindow<S extends Scope<S>> {
             ApprovalParts.box("its working directory", ProcInfo.currentDirectory(t.pid())),
             asked, ApprovalParts.scope(r.requested(), rules), chips.node(),
             new VBox(4, ApprovalParts.small("PASSPHRASE", "#777"), passphrase, error),
-            new HBox(8, approve, deny), armingLine, ApprovalParts.small("←/→ duration · F2 approve (with the passphrase typed above) · Esc deny", "#777"));
+            new HBox(8, approve, deny), armingLine, ApprovalParts.small("←/→ or click: duration · F2 approve (with the passphrase typed above) · Esc deny", "#777"));
         root.setPadding(new Insets(14));
         root.setPrefWidth(660);
         paint();
@@ -77,9 +87,7 @@ final class TrustWindow<S extends Scope<S>> {
         arming.guard(scene);
         scene.addEventFilter(KeyEvent.KEY_PRESSED, this::onKey);
         stage.setTitle(brand.shown() + ": trust " + t.imageName() + " for hours");
-        stage.show();
-        stage.toFront();
-        passphrase.requestFocus();
+        return scene;
     }
 
     void paint() {
@@ -91,9 +99,12 @@ final class TrustWindow<S extends Scope<S>> {
         root.setStyle("-fx-background-color: " + risk.tint + ";");
     }
 
+    /// Other filters of the scene still run after Arming swallows a key, so this one checks too: Esc
+    /// while the window settles must not deny, nor an arrow change the duration.
     void onKey(KeyEvent e) {
+        if (!arming.armed) { e.consume(); return; }
         switch (e.getCode()) {
-            case LEFT, RIGHT -> { chips.move(e.getCode() == KeyCode.RIGHT); paint(); e.consume(); }
+            case LEFT, RIGHT -> { chips.move(e.getCode() == KeyCode.RIGHT); e.consume(); }
             case F2 -> { approve(); e.consume(); }
             case ESCAPE -> { decide(Optional.empty()); e.consume(); }
             default -> {}
@@ -101,6 +112,7 @@ final class TrustWindow<S extends Scope<S>> {
     }
 
     void approve() {
+        if (!arming.armed || decided) return;
         if (!gate.verify(passphrase.getText())) { error.setText("wrong passphrase"); passphrase.clear(); return; }
         decide(Optional.of(new TrustApproval.Decision<>(chips.selectedMinutes(), r.requested())));
     }

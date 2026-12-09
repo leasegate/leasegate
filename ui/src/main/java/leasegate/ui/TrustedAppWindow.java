@@ -19,8 +19,8 @@ import leasegate.core.trusted.TrustedAppApproval.*;
 
 /// The trusted-app approval window: simpler than the process-tree one, because the approval belongs
 /// to one run of one exact program. The app's own icon and name, how far its code was verified, what
-/// it asks for in one line, how long, and the passphrase. Keys are ignored while it settles; F3/F4
-/// pick the duration, F2 approves once the passphrase checks out, Esc denies.
+/// it asks for in one line, how long, and the passphrase. Keys and clicks are ignored while it settles;
+/// F3/F4 or a click on a chip pick the duration, F2 approves once the passphrase checks out, Esc denies.
 final class TrustedAppWindow<S extends Scope<S>> {
 
     final Request<S> r;
@@ -52,6 +52,7 @@ final class TrustedAppWindow<S extends Scope<S>> {
         var deny = ApprovalParts.button("Esc  Deny", ApprovalParts.RED, () -> decide(Optional.empty()));
         var armingLine = ApprovalParts.line(" ", ApprovalParts.AMBER);
         arming = new Arming(List.of(approve, deny), armingLine);
+        chips.onChange(this::showUntil);
         chips.setCap(r.capMinutes(), r.requestedMinutes() == null ? DurationChips.TRUSTED_APP_DEFAULT : r.requestedMinutes(), "the most this app may be granted");
         showUntil();
 
@@ -60,7 +61,7 @@ final class TrustedAppWindow<S extends Scope<S>> {
         root.getChildren().addAll(TrustedAppLines.of(r));
         root.getChildren().addAll(ApprovalParts.line("asks for: " + asks.text(), ApprovalParts.color(asks.tone())),
             chips.node(), until, new Label("Passphrase"), passphrase, error, new HBox(8, approve, deny), armingLine,
-            ApprovalParts.small("F3/F4 duration · F2 approve · Esc deny", "#777"));
+            ApprovalParts.small("F3/F4 or click: duration · F2 approve · Esc deny", "#777"));
         root.setPadding(new Insets(14));
         root.setPrefWidth(620);
 
@@ -76,7 +77,7 @@ final class TrustedAppWindow<S extends Scope<S>> {
     void onKey(KeyEvent e) {
         if (!arming.armed) { e.consume(); return; }
         switch (e.getCode()) {
-            case F3, F4 -> { chips.move(e.getCode() == javafx.scene.input.KeyCode.F4); showUntil(); }
+            case F3, F4 -> chips.move(e.getCode() == javafx.scene.input.KeyCode.F4);
             case F2 -> approve();
             case ESCAPE -> decide(Optional.empty());
             default -> { return; }

@@ -4,10 +4,12 @@ import java.util.List;
 
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
+import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.input.KeyEvent;
+import javafx.scene.input.MouseEvent;
 import javafx.util.Duration;
 
 /// A window that grants something must not grant it to a keystroke meant for another window. These
@@ -16,6 +18,7 @@ import javafx.util.Duration;
 /// buttons are disabled, with a countdown saying so. Settling means two seconds with no key arriving:
 /// each key swallowed starts the countdown again, so someone still typing stays locked out however
 /// long the sentence. After that, acting takes a function key, never a letter, a digit, Space or Enter.
+/// Mouse presses on the window's body count as keys do: swallowed while it settles, and each restarts it.
 public final class Arming {
 
     static final int SECONDS = 2;
@@ -36,7 +39,8 @@ public final class Arming {
     }
 
     /// Swallows every key event of the scene while the window has not settled. Other filters of the same
-    /// scene still run after a consume, so FKeys also asks `blocked(scene)` before acting.
+    /// scene still run after a consume, so FKeys also asks `blocked(scene)` before acting. In a scene made
+    /// by GateFrame the mouse is guarded the same way over the window's body (see `guardClicks`).
     public Arming guard(Scene scene) {
         scene.getProperties().put(Arming.class, this);
         for (var type : List.of(KeyEvent.KEY_PRESSED, KeyEvent.KEY_TYPED, KeyEvent.KEY_RELEASED))
@@ -44,6 +48,22 @@ public final class Arming {
                 if (armed) return;
                 e.consume();
                 if (type == KeyEvent.KEY_PRESSED) restart();
+            });
+        if (scene.getProperties().get(GateFrame.BODY) instanceof Node body) guardClicks(body);
+        return this;
+    }
+
+    /// The mouse counterpart of `guard`, over `content` (a window's body, not its band, so the window can
+    /// still be moved and closed): while the window has not settled every press, release and click there is
+    /// swallowed before it reaches a button, a chip or a row, and a press starts the countdown again. A
+    /// window that opens under a pointer still clicking at that spot stays locked, as it does for someone
+    /// still typing; choosing a duration or an anchor with the mouse waits for the same quiet moment.
+    public Arming guardClicks(Node content) {
+        for (var type : List.of(MouseEvent.MOUSE_PRESSED, MouseEvent.MOUSE_RELEASED, MouseEvent.MOUSE_CLICKED))
+            content.addEventFilter(type, e -> {
+                if (armed) return;
+                e.consume();
+                if (type == MouseEvent.MOUSE_PRESSED) restart();
             });
         return this;
     }
@@ -68,5 +88,5 @@ public final class Arming {
         line.setText(" ");
     }
 
-    void say() { line.setText("keys are ignored until " + left + "s have passed without one, so nothing typed elsewhere answers this"); }
+    void say() { line.setText("keys and clicks are ignored until " + left + "s have passed without one, so nothing typed or clicked elsewhere answers this"); }
 }

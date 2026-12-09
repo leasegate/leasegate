@@ -20,10 +20,15 @@ public final class DurationCaps {
         return new Result(minutes, reason);
     }
 
-    /// The three structural caps, then the gate's own cap by scope.
+    /// The three structural caps, then the gate's own cap by scope and anchor category. A session
+    /// root or a terminal host earns nothing, whatever the gate says: no gate can make the desktop
+    /// or a whole terminal an anchor.
     public static <S extends Scope<S>> Result compute(AnchorCategory category, int hopsFromRequester, int descendantCount,
                                                       S scope, LeaseRules<S> rules) {
-        return rules.capByScope(compute(category, hopsFromRequester, descendantCount), scope);
+        var base = compute(category, hopsFromRequester, descendantCount);
+        if (category.capMinutes == 0) return base;
+        var r = rules.capByScope(base, scope, category);
+        return r.minutes() < 0 ? new Result(0, r.boundBy()) : r;
     }
 
     static int byHopDistance(int hops) {

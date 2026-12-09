@@ -5,8 +5,10 @@ import java.time.Instant;
 import java.util.*;
 
 import javafx.geometry.Pos;
+import javafx.scene.Cursor;
 import javafx.scene.Node;
 import javafx.scene.control.*;
+import javafx.scene.input.MouseButton;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
@@ -16,6 +18,8 @@ import leasegate.core.access.AnchorCategory;
 /// The ancestry table itself: one row per hop, a RadioButton for each selectable row (session-root
 /// and terminal-host rows get a plain "-" instead, per the design doc's hard exclusion), and the
 /// live "covers N procs" / colour-graded risk / cap columns that make breadth legible at a glance.
+/// A selectable row is chosen with the arrow keys or by clicking anywhere on it, not only on its
+/// small radio button; choosing an anchor approves nothing.
 final class AncestryTableView {
 
     final VBox root = new VBox(2);
@@ -59,22 +63,17 @@ final class AncestryTableView {
         var nameLabel = new Label(indent + row.node().imageName());
         nameLabel.setStyle("-fx-font-family: Consolas, monospace; -fx-font-size: 11;");
 
-        Node selector;
-        if (row.selectable()) {
-            var rb = new RadioButton();
-            rb.setToggleGroup(group);
-            rb.setUserData(row.hop());
-            selectable.put(row.hop(), rb);
-            selector = rb;
-        } else {
-            selector = new Label("—");
-        }
-
-        var line = new HBox(8, cell(selector, 18), cell(nameLabel, 170),
+        var rb = row.selectable() ? new RadioButton() : null;
+        var line = new HBox(8, cell(rb != null ? rb : new Label("—"), 18), cell(nameLabel, 170),
             cell(String.valueOf(row.node().pid()), 55), cell(age(row.node()), 45),
             cell(row.node().descendantCount() + " procs", 65), riskBadge(row), capLabel(row));
         line.setAlignment(Pos.CENTER_LEFT);
-        if (!row.selectable()) line.setOpacity(0.55);
+        if (rb == null) { line.setOpacity(0.55); return line; }
+        rb.setToggleGroup(group);
+        rb.setUserData(row.hop());
+        selectable.put(row.hop(), rb);
+        line.setCursor(Cursor.HAND);
+        line.setOnMouseClicked(e -> { if (e.getButton() == MouseButton.PRIMARY) rb.setSelected(true); });
         return line;
     }
 

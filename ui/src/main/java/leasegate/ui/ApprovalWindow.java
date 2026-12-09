@@ -5,6 +5,7 @@ import java.util.Optional;
 import java.util.function.Consumer;
 
 import javafx.geometry.Insets;
+import javafx.scene.Scene;
 import javafx.scene.control.*;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
@@ -19,7 +20,9 @@ import leasegate.core.access.*;
 /// process tree the approval reaches, and a broader anchor visibly shortens the longest duration.
 /// Keyed: the approval belongs to the app's key and its length is capped by how narrow the scope
 /// is. Nothing is granted until Approve. The gate's brand band comes first, so it is plain which
-/// gate is asking; keys are ignored for the first moments, and approving takes F2, never a letter.
+/// gate is asking; keys and clicks are ignored for the first moments, and approving takes F2 or the
+/// Approve button, never a letter. The anchor and the duration are chosen with the arrow keys or the
+/// mouse; choosing never approves.
 final class ApprovalWindow<S extends Scope<S>> {
 
     final Approval.Request<S> r;
@@ -34,7 +37,7 @@ final class ApprovalWindow<S extends Scope<S>> {
     final Stage stage;
     boolean decided;
     Arming arming;
-    final Label blocked = ApprovalParts.line(" ", ApprovalParts.RED);
+    final Label blocked = ApprovalParts.line(" ", ApprovalParts.RED), passNeed = ApprovalParts.line(" ", ApprovalParts.RED);
 
     ApprovalWindow(Approval.Request<S> r, PassphraseGate passphraseGate, LeaseRules<S> rules, Brand brand, Consumer<Optional<Approval.Decision<S>>> onDecision) {
         this.r = r;
@@ -44,16 +47,23 @@ final class ApprovalWindow<S extends Scope<S>> {
         this.onDecision = onDecision;
         this.keyed = r.kind() == Approval.Kind.KEYED;
         this.table = keyed ? null : new AncestryTableView(AncestryRow.build(r.chain(), r.tree(), r.requested(), rules));
-        this.chips = new DurationChipsView(keyed ? DurationChips.KEYED : DurationChips.ATTESTED);
+        this.chips = new DurationChipsView(keyed ? DurationChips.KEYED : DurationChips.ATTESTED).onChange(this::explain);
         this.frame = new GateFrame(brand, "approval request: " + (keyed ? "a keyed app" : "a process") + " asks for access")
             .onClose(() -> decide(Optional.empty()));
         this.stage = frame.stage;
     }
 
     void show() {
+        build();
+        stage.show();
+        stage.toFront();
+    }
+
+    /// Everything but showing it: the window's scene, guarded and wired.
+    Scene build() {
         var approve = ApprovalParts.button("F2  Approve", "#2e7d32", this::approve);
         var deny = ApprovalParts.button("Esc  Deny", "#b3261e", () -> decide(Optional.empty()));
-        var legend = ApprovalParts.small((keyed ? "" : "↑/↓ anchor · ") + "←/→ duration · F2 approve · Esc deny", "#777");
+        var legend = ApprovalParts.small((keyed ? "" : "↑/↓ or click a row: anchor · ") + "←/→ or click: duration · F2 approve · Esc deny", "#777");
         var armingLine = ApprovalParts.line(" ", ApprovalParts.AMBER);
         arming = new Arming(List.of(approve, deny), armingLine);
 
@@ -71,11 +81,11 @@ final class ApprovalWindow<S extends Scope<S>> {
             root.getChildren().add(scroll);
             table.onSelectionChange(this::onAnchorChanged);
             var hops = table.selectableHopsAscending();
-            var suggested = AnchorSuggestion.suggest(r.chain(), r.tree());
+            var suggested = AnchorSuggestion.suggest(r.chain(), r.tree(), r.requested(), rules);
             table.selectHop(suggested >= 0 ? suggested : hops.isEmpty() ? -1 : hops.getLast());
             onAnchorChanged();
         }
-        root.getChildren().addAll(chips.node(), blocked, new HBox(8, approve, deny), armingLine, legend);
+        root.getChildren().addAll(chips.node(), blocked, passNeed, new HBox(8, approve, deny), armingLine, legend);
         root.setPadding(new Insets(14));
         root.setPrefWidth(660);
 
@@ -83,8 +93,7 @@ final class ApprovalWindow<S extends Scope<S>> {
         arming.guard(scene);
         scene.addEventFilter(KeyEvent.KEY_PRESSED, this::onKey);
         stage.setTitle(brand.shown() + ": request from " + r.app());
-        stage.show();
-        stage.toFront();
+        return scene;
     }
 
     void onAnchorChanged() {
@@ -107,14 +116,22 @@ final class ApprovalWindow<S extends Scope<S>> {
     }
 
     /// Says in the window why F2 cannot approve as things stand; F2 that silently did nothing
-    /// once had a human pressing it again and again.
+    /// once had a human pressing it again and again. Also says when the chosen duration needs the
+    /// passphrase where the request alone does not.
     boolean explain() {
         var noAnchor = !keyed && table.selectedHop().map(table.rows::get).filter(AncestryRow::selectable).isEmpty();
-        var why = noAnchor ? "Pick an anchor with ↑/↓ first." : chips.whyNone();
-        blocked.setText(why == null ? "" : why);
-        blocked.setManaged(why != null);
-        blocked.setVisible(why != null);
+        var why = noAnchor ? "Pick an anchor first: ↑/↓, or click its row." : chips.whyNone();
+        say(blocked, why);
+        var minutes = chips.selectedMinutes();
+        say(passNeed, why == null && minutes > 0 && !rules.needsPassphrase(r.requested()) && rules.needsPassphrase(r.requested(), minutes)
+            ? "Approving for " + DurationChips.label(minutes) + " needs the passphrase." : null);
         return why == null;
+    }
+
+    static void say(Label l, String text) {
+        l.setText(text == null ? "" : text);
+        l.setManaged(text != null);
+        l.setVisible(text != null);
     }
 
     void moveAnchor(boolean down) {
@@ -136,9 +153,10 @@ final class ApprovalWindow<S extends Scope<S>> {
             anchor = row.node();
             cap = row.cap().minutes();
         }
-        if (rules.needsPassphrase(r.requested()) && !PassphrasePrompt.confirmOnce(passphraseGate, brand,
-                "confirm this approval", rules.passphraseReason(r.requested())
-                    + " Type the passphrase to approve it anyway.")) return;
+        var why = rules.needsPassphrase(r.requested()) ? rules.passphraseReason(r.requested())
+            : "Approving for " + DurationChips.label(minutes) + " needs the passphrase.";
+        if (rules.needsPassphrase(r.requested(), minutes) && !PassphrasePrompt.confirmOnce(passphraseGate, brand,
+                "confirm this approval", why + " Type the passphrase to approve it anyway.")) return;
         decide(Optional.of(new Approval.Decision<>(anchor, minutes, cap, r.requested())));
     }
 
