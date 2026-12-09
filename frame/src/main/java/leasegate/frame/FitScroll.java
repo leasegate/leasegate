@@ -19,7 +19,10 @@ final class FitScroll extends javafx.scene.control.ScrollPane {
         setHbarPolicy(ScrollBarPolicy.NEVER);
         setVbarPolicy(ScrollBarPolicy.AS_NEEDED);
         setFocusTraversable(false);
-        setStyle("-fx-background-color: transparent; -fx-background: transparent; -fx-padding: 0; -fx-background-insets: 0;");
+        // transparent so the window's own background (the trust window's risk tint) shows through; not by
+        // setting -fx-background, which the controls inside derive their text colour from (it made text white)
+        setStyle("-fx-background-color: transparent; -fx-padding: 0; -fx-background-insets: 0;");
+        skinProperty().addListener((o, was, now) -> { if (lookup(".viewport") instanceof Region v) v.setStyle("-fx-background-color: transparent;"); });
     }
 
     @Override public Orientation getContentBias() { return Orientation.HORIZONTAL; }
