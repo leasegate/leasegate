@@ -57,10 +57,10 @@ final class TrustedAppWindow<S extends Scope<S>> {
         showUntil();
 
         var asks = rules.summary(r.scope());
-        var root = new VBox(10, TrustedParts.header(r.declared().name(), r.code().icon(), TrustedParts.level(r.check())));
-        root.getChildren().addAll(TrustedAppLines.of(r));
-        root.getChildren().addAll(ApprovalParts.line("asks for: " + asks.text(), ApprovalParts.color(asks.tone())),
-            chips.node(), until, new Label("Passphrase"), passphrase, error, new HBox(8, approve, deny), armingLine,
+        var middle = new VBox(10, TrustedParts.header(r.declared().name(), r.code().icon(), TrustedParts.level(r.check())));
+        middle.getChildren().addAll(TrustedAppLines.of(r));
+        middle.getChildren().addAll(ApprovalParts.line("asks for: " + asks.text(), ApprovalParts.color(asks.tone())), chips.node(), until);
+        var root = GateFrame.fitted(middle, new Label("Passphrase"), passphrase, error, new HBox(8, approve, deny), armingLine,
             ApprovalParts.small("F3/F4 or click: duration · F2 approve · Esc deny", "#777"));
         root.setPadding(new Insets(14));
         root.setPrefWidth(620);
@@ -93,13 +93,13 @@ final class TrustedAppWindow<S extends Scope<S>> {
     }
 
     void approve() {
-        if (!arming.armed || decided) return;
+        if (!arming.armed || decided || !PhysicalInput.gesture(stage.getScene())) return;
         var why = chips.whyNone();
         if (why == null && passphrase.getText().isEmpty()) why = "Type the passphrase first.";
         if (why != null) { error.setText(why); return; }
         var minutes = chips.selectedMinutes();
         var typed = passphrase.getText();
-        PassphrasePrompt.check(gate, typed, approve, error, () -> decide(Optional.of(new Decision(minutes, typed))), passphrase::clear);
+        PassphrasePrompt.check(gate, passphrase, approve, error, () -> decide(Optional.of(new Decision(minutes, typed))), passphrase::clear);
     }
 
     /// The requester is gone: close as a denial nobody will read.

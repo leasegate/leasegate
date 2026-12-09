@@ -62,6 +62,34 @@ trusted.approvalFor(peerPid).filter(a -> a.scope().covers(requested)).ifPresentO
 
 On the app's side, `TrustedClient` (in `leasegate-transport`) builds the requests and accepts only genuine replies.
 
+## Only a human at this computer answers
+
+A local program can press keys and click as easily as it can read a file: SendKeys, SendInput, a message posted straight to a window, a UI Automation `Invoke`, `CGEventPost` on a Mac. So a gate's windows (approval, trust, trusted app, passphrase prompts, every yes/no) take only keys and clicks from this computer's own keyboard, mouse, touchpad, pen or touch screen (`PhysicalInput`, applied by `Arming.guard` and the passphrase prompts):
+
+- **Windows** (8 or later): for every key and click, `GetCurrentInputMessageSource` must say it came from hardware, and the low-level keyboard and mouse hooks must not have seen it marked injected. A key, and the release of a click, must also find the window in front. Keys and clicks from programs never reach the window: they neither answer it nor restart its two-second guard, and the window says it ignored them. A button invoked through accessibility automation does nothing; it acts only inside a real click. Typing into a passphrase field is let through (password managers, voice typing), but a passphrase typed that way does not count as a human's (see presence).
+- **macOS**: an event counts when its source process id (`kCGEventSourceUnixProcessID`) is 0, the system's own devices, as macOS's own protected dialogs check. Not yet run on a Mac by the project's CI with a robot that could post events.
+- **Linux**: X11 lets any client inject with XTest, indistinguishable at the window; Wayland does not let one client inject into another. JavaFX exposes neither, so keys are taken as they come. A gate that must not accept an unverifiable key calls `PhysicalInput.requireVerified(true)`: its approvals then ask the passphrase.
+- **Limits**: a program allowed `uiAccess` (signed and installed under Program Files, which takes an administrator) looks like hardware to `GetCurrentInputMessageSource`; only the hooks catch it, so it gets through in the moments Windows has dropped the hooks and before they are set again. A remote-control tool or software KVM that injects input cannot answer a gate, nor can an on-screen keyboard or voice control (whether Remote Desktop's input counts as the device's has not been tried yet). A screen reader's "activate" is a UI Automation call and does nothing: press the key. A program of the same user with native code inside the gate's own process is beyond any of this.
+
+## Presence: the passphrase convinces the gate a human is here
+
+Asking the passphrase for every approval trains people to type it without looking; never asking it lets a script answer. A gate can instead ask for presence (`Proof.PRESENCE` from `LeaseRules.proof` or `trustProof`): the passphrase typed with this computer's own keys in any of the gate's windows (unlock included) starts `PassphraseGate.presence()`, and while it lasts a key or click approves. It ends at the earliest of the presence period (4 hours by default), the session locking, the computer sleeping, or nobody using this computer's own keyboard or mouse for the idle limit (30 minutes by default; input that programs send never counts). Then F2 asks the passphrase, which starts it again. The window says which, in words: "You typed your passphrase 1 h 20 min ago: F2 approves until 15:40" or "F2 asks for your passphrase: nobody has used this computer's keyboard or mouse for 35 min".
+
+```java
+gate.presence().period(Duration.ofHours(4)).idle(Duration.ofMinutes(30));
+// in the gate's LeaseRules:
+@Override public Proof proof(MyScope s, int minutes) { return s.unscoped() ? Proof.PASSPHRASE : Proof.PRESENCE; }
+@Override public Proof trustProof(MyScope s, int minutes) { return Proof.PRESENCE; }
+// optional: lock something of the gate's own when the human leaves
+gate.presence().onEnd(why -> vault.lock());
+```
+
+Presence guards approvals only; it locks nothing by itself. The defaults (`Proof.KEY`, or `PASSPHRASE` where `needsPassphrase` says so; the trust window always `PASSPHRASE`) are what a gate had before. Windows watches the session (WTS notifications, suspend, the hooks); macOS the screen lock and the HID idle time; elsewhere nothing can be watched, so presence lasts the idle limit from the passphrase.
+
+## Small screens
+
+Every window fits a 1024x768 screen: its middle scrolls (`GateFrame.fitted(middle, footer...)`), its buttons never do, and a window opening larger than the screen's work area is made to fit and moved onto it.
+
 ## Status
 
 Windows is the primary platform and is exercised daily. The macOS socket server exists and has run on Apple silicon; it is less tested. Linux peer credentials are not implemented.

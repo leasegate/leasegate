@@ -26,10 +26,10 @@ public final class LongApprovalsOnLock {
             .bind(KeyCode.ESCAPE, stage::close);
         var intro = new Label("You are locking " + brand.product() + ". These approvals keep working through a lock until their own time ends:");
         intro.setWrapText(true);
-        var root = new VBox(8, intro);
+        var list = new VBox(8, intro);
         for (var a : open)
-            root.getChildren().add(ApprovalParts.line("•  " + a.appName() + " (pid " + a.pid() + ") until " + TrustedParts.when(a.expiresAt()), ApprovalParts.GREY));
-        root.getChildren().add(keys.bar);
+            list.getChildren().add(ApprovalParts.line("•  " + a.appName() + " (pid " + a.pid() + ") until " + TrustedParts.when(a.expiresAt()), ApprovalParts.GREY));
+        var root = GateFrame.fitted(list, keys.bar);
         root.setPadding(new Insets(14));
         root.setPrefWidth(480);
         keys.install(frame.scene(root));

@@ -36,6 +36,16 @@ public interface LeaseRules<S extends Scope<S>> {
     /// only for the long approvals. By default it is `needsPassphrase(scope)`.
     default boolean needsPassphrase(S scope, int minutes) { return needsPassphrase(scope); }
 
+    /// What approving this request for `minutes` takes from the human in the approval window: a key or
+    /// click (`KEY`), the same from a human known to be present, else the passphrase (`PRESENCE`, see
+    /// Presence), or the passphrase every time (`PASSPHRASE`). A key or click a program sends never counts.
+    /// By default the passphrase where `needsPassphrase(scope, minutes)` says so, a key otherwise.
+    default Proof proof(S scope, int minutes) { return needsPassphrase(scope, minutes) ? Proof.PASSPHRASE : Proof.KEY; }
+
+    /// The same for the trust window (a process and everything it starts, for hours). By default the
+    /// passphrase every time.
+    default Proof trustProof(S scope, int minutes) { return Proof.PASSPHRASE; }
+
     /// Why this request needs the passphrase, in a sentence the approval window shows beside the
     /// request and in the passphrase prompt. A gate whose passphrase guards something other than
     /// breadth (an action that cannot be undone, say) says so here.

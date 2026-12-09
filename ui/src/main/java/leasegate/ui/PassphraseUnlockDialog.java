@@ -36,7 +36,7 @@ public final class PassphraseUnlockDialog {
         var frame = new GateFrame(brand, "locked").modal().notClosable();
         var stage = frame.stage;
         var unlock = ApprovalParts.button("Enter  Unlock", ApprovalParts.GREEN, () -> {
-            if (gate.unlock(field.getText())) { typed[0] = field.getText(); stage.close(); }
+            if (gate.unlock(field.getText())) { HumanPresence.passphraseTyped(gate, field.typedByHand()); typed[0] = field.getText(); stage.close(); }
             else { error.setText("wrong passphrase"); field.clear(); }
         });
         unlock.setDefaultButton(true);
@@ -47,7 +47,7 @@ public final class PassphraseUnlockDialog {
         if (!gate.hint().isBlank()) box.getChildren().add(2, hintLabel(gate.hint()));
         box.setPadding(new Insets(16));
         box.setPrefWidth(380);
-        frame.scene(box);
+        PhysicalInput.guard(frame.scene(box));
         stage.showAndWait();
     }
 
@@ -63,6 +63,7 @@ public final class PassphraseUnlockDialog {
             if (!PassphraseGate.isValidPassphrase(field.getText())) { error.setText("the passphrase cannot be blank"); return; }
             if (!gate.setInitialPassphrase(field.getText())) { error.setText("could not set passphrase"); return; }
             gate.setHint(hint.getText());
+            HumanPresence.passphraseTyped(gate, field.typedByHand() && confirm.typedByHand());
             typed[0] = field.getText();
             stage.close();
         });
@@ -73,7 +74,7 @@ public final class PassphraseUnlockDialog {
         var box = new VBox(10, msg, field, confirm, new Label("Hint, shown when it is asked for (optional; never the passphrase itself)"), hint, error, set);
         box.setPadding(new Insets(16));
         box.setPrefWidth(420);
-        frame.scene(box);
+        PhysicalInput.guard(frame.scene(box));
         stage.showAndWait();
     }
 

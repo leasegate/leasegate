@@ -28,7 +28,8 @@ import javafx.util.Duration;
 /// Press and hold the eye -- or hold F9 -- to see what was typed; let go and it is hidden again.
 /// Hold it for over a second and it stays shown (the eye turns amber); press again to hide.
 /// F9 shows every secret field of the window at once, so a passphrase and its confirmation can be
-/// compared. F9 is used for nothing else in any window, so it is safe while typing.
+/// compared. F9 is used for nothing else in any window, so it is safe while typing. It knows whether its
+/// text was typed by hand (`typedByHand`), which decides whether a passphrase typed here starts presence.
 public final class SecretField extends HBox {
 
     public static final KeyCode KEY = KeyCode.F9;
@@ -39,7 +40,7 @@ public final class SecretField extends HBox {
     final TextField shown = new TextField();
     final Label eye = new Label();
     final PauseTransition holdTimer = new PauseTransition(HOLD_TO_KEEP);
-    boolean revealed, kept, releaseHides;
+    boolean revealed, kept, releaseHides, typedByHand = true;
 
     public SecretField() {
         shown.textProperty().bindBidirectional(hidden.textProperty());
@@ -60,7 +61,16 @@ public final class SecretField extends HBox {
         getChildren().addAll(both, eye);
         paint();
         sceneProperty().addListener((o, was, now) -> { if (now != null) installKey(now); });
+        hidden.textProperty().addListener((o, was, now) -> {
+            if (now == null || now.isEmpty()) typedByHand = true;
+            else if (!PhysicalInput.byHand(getScene()) || !PhysicalInput.guarded(getScene())) typedByHand = false;
+        });
     }
+
+    /// Whether every change to what is in the field came from a key pressed on this computer's own
+    /// keyboard in a guarded window (PhysicalInput): not filled by a program, a paste from a menu or code.
+    /// Starts over when the field is emptied.
+    public boolean typedByHand() { return typedByHand && !getText().isEmpty(); }
 
     public String getText() { return hidden.getText(); }
 

@@ -1,8 +1,9 @@
 name: ui-trials
 
-# The approval windows on a real Windows desktop: the caps and anchor suggestion, the click guard while a
-# window settles, choosing the duration and the anchor with the mouse (synthetic events, then the real
-# pointer), and the key discipline of every window. The windows open on the runner's own desktop.
+# The approval windows on real desktops. Windows: the caps and anchor suggestion, the click guard while a
+# window settles, choosing with the mouse, the key discipline of every window, presence, the windows fitting
+# the runner's 1024x768 screen, and the attacks a local program would try (SendInput, SendKeys, PostMessage,
+# UI Automation Invoke), which must all fail. macOS and Linux: what a robot's key is taken for there.
 on:
   push:
     branches: ['prp/**']
@@ -10,7 +11,7 @@ on:
   workflow_dispatch:
 
 jobs:
-  trials:
+  windows:
     runs-on: windows-latest
     timeout-minutes: 30
     defaults:
@@ -29,19 +30,61 @@ jobs:
           cp="core/target/test-classes;core/target/classes;$(cat core/target/cp.txt)"
           java --enable-native-access=ALL-UNNAMED -cp "$cp" leasegate.core.trial.CapsByCategoryTrial
           java --enable-native-access=ALL-UNNAMED -cp "$cp" leasegate.core.trial.AnchorSuggestionTrial
-      - name: frame ArmingClicksTrial
-        run: java -cp "frame/target/test-classes;frame/target/classes;$(cat frame/target/cp.txt)" leasegate.frame.ArmingClicksTrial
-      - name: ui MouseChoiceTrial
-        run: java --enable-native-access=ALL-UNNAMED -cp "ui/target/test-classes;ui/target/classes;$(cat ui/target/cp.txt)" leasegate.ui.MouseChoiceTrial
-      - name: ui RealClickTrial
+          java --enable-native-access=ALL-UNNAMED -cp "$cp" leasegate.core.trial.PresenceTrial
+      - name: frame trials
+        run: |
+          cp="frame/target/test-classes;frame/target/classes;$(cat frame/target/cp.txt)"
+          java --enable-native-access=ALL-UNNAMED -cp "$cp" leasegate.frame.InjectedRuleTrial
+          java --enable-native-access=ALL-UNNAMED -cp "$cp" leasegate.frame.PhysicalGuardTrial
+          java --enable-native-access=ALL-UNNAMED -cp "$cp" leasegate.frame.ArmingClicksTrial
+          java --enable-native-access=ALL-UNNAMED -cp "$cp" leasegate.frame.RobotOriginTrial
+      - name: ui off-screen trials
+        run: |
+          cp="ui/target/test-classes;ui/target/classes;$(cat ui/target/cp.txt)"
+          java --enable-native-access=ALL-UNNAMED -cp "$cp" leasegate.ui.MouseChoiceTrial
+          java --enable-native-access=ALL-UNNAMED -cp "$cp" leasegate.ui.PresenceWindowTrial
+          java --enable-native-access=ALL-UNNAMED -cp "$cp" leasegate.ui.FitTrial
+      - name: ui InjectedInputTrial (attacks by a local program)
+        run: java --enable-native-access=ALL-UNNAMED -cp "ui/target/test-classes;ui/target/classes;$(cat ui/target/cp.txt)" leasegate.ui.InjectedInputTrial
+      - name: ui FitTrial on the 1024x768 screen
         run: |
           mkdir -p shots
-          java --enable-native-access=ALL-UNNAMED -cp "ui/target/test-classes;ui/target/classes;$(cat ui/target/cp.txt)" leasegate.ui.RealClickTrial shots/real
+          java --enable-native-access=ALL-UNNAMED -cp "ui/target/test-classes;ui/target/classes;$(cat ui/target/cp.txt)" leasegate.ui.FitTrial --show shots/fit
+      - name: ui RealClickTrial
+        run: java --enable-native-access=ALL-UNNAMED -cp "ui/target/test-classes;ui/target/classes;$(cat ui/target/cp.txt)" leasegate.ui.RealClickTrial shots/real
       - name: ui KeyDisciplineTrial
         run: java --enable-native-access=ALL-UNNAMED -cp "ui/target/test-classes;ui/target/classes;$(cat ui/target/cp.txt)" leasegate.ui.KeyDisciplineTrial
+      - name: ui PresenceRunnerTrial (locks the session last)
+        run: java --enable-native-access=ALL-UNNAMED -cp "ui/target/test-classes;ui/target/classes;$(cat ui/target/cp.txt)" leasegate.ui.PresenceRunnerTrial --lock
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: shots
           path: shots/
           if-no-files-found: ignore
+
+  others:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: desktop libraries (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -q && sudo apt-get install -y -q xvfb libgtk-3-0 libxtst6 libgl1
+      - name: build frame
+        run: mvn -B -q -pl frame -am -DskipTests package dependency:build-classpath -Dmdep.outputFile=target/cp.txt -Dmdep.includeScope=test
+      - name: frame trials
+        run: |
+          cp="frame/target/test-classes:frame/target/classes:$(cat frame/target/cp.txt)"
+          run() { if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a "$@"; else "$@"; fi; }
+          run java --enable-native-access=ALL-UNNAMED -cp "$cp" leasegate.frame.InjectedRuleTrial
+          run java --enable-native-access=ALL-UNNAMED -cp "$cp" leasegate.frame.PhysicalGuardTrial
+          run java --enable-native-access=ALL-UNNAMED -cp "$cp" leasegate.frame.RobotOriginTrial

@@ -125,5 +125,10 @@
             <activation><os><family>mac</family><arch>x86_64</arch></os></activation>
             <properties><javafx.platform>mac</javafx.platform></properties>
         </profile>
+        <profile>
+            <id>javafx-linux</id>
+            <activation><os><name>Linux</name></os></activation>
+            <properties><javafx.platform>linux</javafx.platform></properties>
+        </profile>
     </profiles>
 </project>

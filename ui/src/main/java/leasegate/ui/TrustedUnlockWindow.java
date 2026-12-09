@@ -74,8 +74,8 @@ final class TrustedUnlockWindow {
     }
 
     void submit() {
-        if (!arming.armed || answered || passphrase.getText().isEmpty()) return;
-        PassphrasePrompt.check(gate, passphrase.getText(), open, error, () -> answer(true), passphrase::clear);
+        if (!arming.armed || answered || passphrase.getText().isEmpty() || !PhysicalInput.gesture(stage.getScene())) return;
+        PassphrasePrompt.check(gate, passphrase, open, error, () -> answer(true), passphrase::clear);
     }
 
     void answer(boolean ok) {

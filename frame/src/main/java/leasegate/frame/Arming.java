@@ -40,8 +40,11 @@ public final class Arming {
 
     /// Swallows every key event of the scene while the window has not settled. Other filters of the same
     /// scene still run after a consume, so FKeys also asks `blocked(scene)` before acting. In a scene made
-    /// by GateFrame the mouse is guarded the same way over the window's body (see `guardClicks`).
+    /// by GateFrame the mouse is guarded the same way over the window's body (see `guardClicks`). The scene
+    /// is also guarded against keys and clicks from programs (PhysicalInput): those never reach it, so
+    /// they neither answer it nor start the countdown again.
     public Arming guard(Scene scene) {
+        PhysicalInput.guard(scene);
         scene.getProperties().put(Arming.class, this);
         for (var type : List.of(KeyEvent.KEY_PRESSED, KeyEvent.KEY_TYPED, KeyEvent.KEY_RELEASED))
             scene.addEventFilter(type, e -> {

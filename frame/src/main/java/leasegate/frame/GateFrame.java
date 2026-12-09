@@ -68,6 +68,9 @@ public final class GateFrame {
     boolean live, painted;
     long hwnd;
     Runnable onClose;
+    /// A short notice over the top of the body: a key or click from a program was ignored.
+    final Label notice = new Label();
+    final PauseTransition noticeTimer = new PauseTransition(Duration.seconds(7));
 
     /// A fixed-size window.
     public GateFrame(Brand brand, String subtitle) { this(brand, subtitle, false); }
@@ -152,8 +155,15 @@ public final class GateFrame {
         elsewhere.setStyle("-fx-background-color: #fff3cd; -fx-text-fill: #5c4400; -fx-font-weight: bold; -fx-font-size: 11; -fx-padding: 6 14;"
             + " -fx-border-color: transparent transparent #e0c060 transparent;");
         elsewhere.setVisible(false);
-        var content = new StackPane(body, elsewhere);
+        notice.setMaxWidth(Double.MAX_VALUE);
+        notice.setWrapText(true);
+        notice.setMouseTransparent(true);
+        notice.setStyle("-fx-background-color: #fde2e0; -fx-text-fill: #7a1712; -fx-font-weight: bold; -fx-font-size: 11; -fx-padding: 6 14;"
+            + " -fx-border-color: transparent transparent #e8a19b transparent;");
+        notice.setVisible(false);
+        var content = new StackPane(body, elsewhere, notice);
         StackPane.setAlignment(elsewhere, Pos.TOP_CENTER);
+        StackPane.setAlignment(notice, Pos.TOP_CENTER);
         VBox.setVgrow(content, Priority.ALWAYS);
         Scene scene;
         Region card;
@@ -229,6 +239,8 @@ public final class GateFrame {
 
         stage.setScene(scene);
         scene.getProperties().put(BODY, content);
+        scene.getProperties().put(GateFrame.class, this);
+        stage.addEventHandler(WindowEvent.WINDOW_SHOWN, x -> fitScreen());
         stage.setTitle(brand.shown() + ": " + subtitle);
         stage.getIcons().setAll(brand.icons().window(TaskbarTheme.isDark()));
         // the taskbar's light/dark theme can change while the window is open; the listener lives as long as the stage
@@ -250,6 +262,23 @@ public final class GateFrame {
     }
 
     void requestClose() { if (closable) onClose.run(); }
+
+    /// The body of a window that must fit a small screen: `middle` scrolls when the screen is too short,
+    /// `footer` (the buttons and the lines that go with them) always shows. Pass the result to `scene`.
+    public static VBox fitted(Region middle, Node... footer) { return ScreenFit.fitted(middle, footer); }
+
+    /// Shows `text` over the top of the window for a few seconds (a key or click from a program was ignored).
+    public void say(String text) {
+        notice.setText(text);
+        notice.setVisible(true);
+        noticeTimer.setOnFinished(e -> notice.setVisible(false));
+        noticeTimer.playFromStart();
+    }
+
+    /// The notice shown by `say`, while it shows; null otherwise.
+    public String saying() { return notice.isVisible() ? notice.getText() : null; }
+
+    void fitScreen() { ScreenFit.fit(this); }
 
     StackPane glass(Node content) {
         var sheen = new Region();
@@ -344,8 +373,8 @@ public final class GateFrame {
     static VBox messageBody(String text, Node... rest) {
         var msg = new Label(text);
         msg.setWrapText(true);
-        var box = new VBox(14, msg);
-        box.getChildren().addAll(rest);
+        var box = ScreenFit.fitted(new VBox(msg), rest);
+        box.setSpacing(14);
         box.setPadding(new Insets(16));
         box.setPrefWidth(420);
         return box;

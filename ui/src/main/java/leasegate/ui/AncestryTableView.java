@@ -71,6 +71,11 @@ final class AncestryTableView {
         if (rb == null) { line.setOpacity(0.55); return line; }
         rb.setToggleGroup(group);
         rb.setUserData(row.hop());
+        // chosen only through the row (a click from this computer's mouse) or the arrow keys, never by a
+        // program selecting the radio button through accessibility automation
+        rb.setMouseTransparent(true);
+        rb.setFocusTraversable(false);
+        rb.setAccessibleRole(javafx.scene.AccessibleRole.NODE);
         selectable.put(row.hop(), rb);
         line.setCursor(Cursor.HAND);
         line.setOnMouseClicked(e -> { if (e.getButton() == MouseButton.PRIMARY) rb.setSelected(true); });

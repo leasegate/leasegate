@@ -35,16 +35,18 @@ public final class VaultUnlock {
             return created.vault();
         }
         while (true) {
-            var p = askPassphrase(brand, gate.hint());
+            var byHand = new boolean[1];
+            var p = askPassphrase(brand, gate.hint(), byHand);
             if (p == null) { var v = recover(gate, vaultFile, brand); if (v != null) return v; continue; }
             if (!gate.unlock(p)) continue;
+            HumanPresence.passphraseTyped(gate, byHand[0]);
             try { return Vault.open(vaultFile, p); }
             catch (WrongKeyException e) { alert(brand, "The passphrase unlocks " + product + " but not its vault. Use the recovery key."); }
         }
     }
 
     /// The passphrase, or null when the human chose "I forgot it".
-    static String askPassphrase(Brand brand, String hint) {
+    static String askPassphrase(Brand brand, String hint, boolean[] byHand) {
         var product = brand.product();
         var field = new SecretField();
         var result = new String[] { null };
@@ -53,9 +55,9 @@ public final class VaultUnlock {
         var stage = frame.stage;
         var unlock = new Button("Unlock");
         unlock.setDefaultButton(true);
-        unlock.setOnAction(e -> { result[0] = field.getText(); stage.close(); });
+        unlock.setOnAction(e -> { if (PhysicalInput.allows(unlock)) { result[0] = field.getText(); byHand[0] = field.typedByHand(); stage.close(); } });
         var lost = new Hyperlink("I forgot the passphrase: use the recovery key");
-        lost.setOnAction(e -> { forgot[0] = true; stage.close(); });
+        lost.setOnAction(e -> { if (PhysicalInput.allows(lost)) { forgot[0] = true; stage.close(); } });
         var box = new VBox(10, new Label(product + " is locked. Enter the passphrase to unlock it and its vault."), field, new HBox(10, unlock, lost));
         if (!hint.isBlank()) box.getChildren().add(2, PassphraseUnlockDialog.hintLabel(hint));
         show(frame, box);
@@ -77,18 +79,20 @@ public final class VaultUnlock {
         var ok = new Button("Recover and set the new passphrase");
         ok.setDefaultButton(true);
         ok.setOnAction(e -> {
+            if (!PhysicalInput.allows(ok)) return;
             if (!pass.getText().equals(again.getText())) { error.setText("the new passphrases don't match"); return; }
             if (!PassphraseGate.isValidPassphrase(pass.getText())) { error.setText("the passphrase cannot be blank"); return; }
             try {
                 var v = Vault.openWithRecovery(vaultFile, key.getText());
                 v.changePassphrase(pass.getText());
                 gate.resetAfterRecovery(pass.getText());
+                HumanPresence.passphraseTyped(gate, pass.typedByHand() && again.typedByHand());
                 result[0] = v;
                 stage.close();
             } catch (WrongKeyException | IllegalArgumentException x) { error.setText("that is not this vault's recovery key"); }
         });
         var cancel = new Button("Back");
-        cancel.setOnAction(e -> stage.close());
+        cancel.setOnAction(e -> { if (PhysicalInput.allows(cancel)) stage.close(); });
         show(frame, new VBox(10, new Label("Type the recovery key you wrote down when " + product + " was set up, and choose a new passphrase."),
             key, new Label("new passphrase"), pass, again, error, new HBox(10, ok, cancel)));
         return result[0];
@@ -108,7 +112,7 @@ public final class VaultUnlock {
         done.setDefaultButton(true);
         var frame = modal(brand, "recovery key: write it down").notClosable();
         var stage = frame.stage;
-        done.setOnAction(e -> { if (confirm.getText().trim().equalsIgnoreCase(last)) stage.close(); });
+        done.setOnAction(e -> { if (PhysicalInput.allows(done) && confirm.getText().trim().equalsIgnoreCase(last)) stage.close(); });
         show(frame, new VBox(10, new Label("This is " + product + "'s recovery key. It is shown this once and stored nowhere."
             + " Write it on paper or in a password manager. Without it, a forgotten passphrase means issuing every credential again."),
             text, new Label("To close this window, type its last four characters:"), confirm, done));
@@ -120,7 +124,7 @@ public final class VaultUnlock {
         box.setPadding(new Insets(16));
         box.setPrefWidth(520);
         box.getChildren().forEach(n -> { if (n instanceof Label l) l.setWrapText(true); });
-        frame.scene(box);
+        PhysicalInput.guard(frame.scene(box));
         frame.stage.showAndWait();
     }
 

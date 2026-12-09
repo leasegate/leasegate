@@ -12,6 +12,8 @@ import leasegate.core.access.PassphraseGate;
 /// one entry) and Tier 2 (TrayShell's blanket-mode toggle, two entries) of the passphrase
 /// gating. Must be called on the FX Application Thread -- each prompt blocks via showAndWait,
 /// the same nested-event-loop pattern the rest of this UI already uses for confirmation dialogs.
+/// Only this computer's own keys and clicks answer them (PhysicalInput); a passphrase typed by hand
+/// that checks out starts the gate's presence (HumanPresence).
 public final class PassphrasePrompt {
 
     private PassphrasePrompt() {}
@@ -26,17 +28,18 @@ public final class PassphrasePrompt {
         var frame = new GateFrame(brand, subtitle).modal();
         var stage = frame.stage;
         var confirm = ApprovalParts.button("Enter  Confirm", ApprovalParts.GREEN, () -> {});
-        confirm.setOnAction(e -> check(gate, field.getText(), confirm, error, () -> { result[0] = true; stage.close(); }, field::clear));
+        confirm.setOnAction(e -> { if (PhysicalInput.allows(confirm)) check(gate, field, confirm, error, () -> { result[0] = true; stage.close(); }, field::clear); });
         confirm.setDefaultButton(true);
         var cancel = ApprovalParts.button("Esc  Cancel", "#555", stage::close);
         cancel.setCancelButton(true);
 
         var msg = new Label(message);
         msg.setWrapText(true);
-        var box = new VBox(10, msg, field, error, new HBox(8, confirm, cancel));
+        var middle = new VBox(10, msg, field, error);
+        var box = GateFrame.fitted(middle, new HBox(8, confirm, cancel));
         box.setPadding(new Insets(16));
         box.setPrefWidth(400);
-        frame.scene(box);
+        PhysicalInput.guard(frame.scene(box));
         stage.showAndWait();
         return result[0];
     }
@@ -53,8 +56,9 @@ public final class PassphrasePrompt {
         var stage = frame.stage;
         var confirm = ApprovalParts.button("Enter  Confirm", ApprovalParts.GREEN, () -> {});
         confirm.setOnAction(e -> {
+            if (!PhysicalInput.allows(confirm)) return;
             if (!first.getText().equals(second.getText())) { error.setText("the two entries differ"); second.clear(); return; }
-            check(gate, first.getText(), confirm, error, () -> { result[0] = true; stage.close(); }, () -> { first.clear(); second.clear(); });
+            check(gate, first.getText(), first.typedByHand() && second.typedByHand(), confirm, error, () -> { result[0] = true; stage.close(); }, () -> { first.clear(); second.clear(); });
         });
         confirm.setDefaultButton(true);
         var cancel = ApprovalParts.button("Esc  Cancel", "#555", stage::close);
@@ -62,17 +66,23 @@ public final class PassphrasePrompt {
 
         var msg = new Label(message);
         msg.setWrapText(true);
-        var box = new VBox(10, msg, new Label("Passphrase"), first, new Label("Again, deliberately"), second, error, new HBox(8, confirm, cancel));
+        var middle = new VBox(10, msg, new Label("Passphrase"), first, new Label("Again, deliberately"), second, error);
+        var box = GateFrame.fitted(middle, new HBox(8, confirm, cancel));
         box.setPadding(new Insets(16));
         box.setPrefWidth(400);
-        frame.scene(box);
+        PhysicalInput.guard(frame.scene(box));
         stage.showAndWait();
         return result[0];
     }
 
+    /// Checks what `field` holds; a right passphrase typed by hand starts the gate's presence.
+    static void check(PassphraseGate gate, SecretField field, javafx.scene.control.Button confirm, Label error, Runnable ok, Runnable wrong) {
+        check(gate, field.getText(), field.typedByHand(), confirm, error, ok, wrong);
+    }
+
     /// The check is slow by design (hundreds of thousands of key-derivation rounds), so it runs off the
     /// FX thread and the window says so instead of freezing.
-    static void check(PassphraseGate gate, String passphrase, javafx.scene.control.Button confirm, Label error, Runnable ok, Runnable wrong) {
+    static void check(PassphraseGate gate, String passphrase, boolean byHand, javafx.scene.control.Button confirm, Label error, Runnable ok, Runnable wrong) {
         confirm.setDisable(true);
         error.setStyle("-fx-text-fill: #555; -fx-font-size: 11;");
         error.setText("checking…");
@@ -81,7 +91,7 @@ public final class PassphrasePrompt {
             javafx.application.Platform.runLater(() -> {
                 confirm.setDisable(false);
                 error.setStyle("-fx-text-fill: #b3261e; -fx-font-size: 11;");
-                if (right) { error.setText(" "); ok.run(); }
+                if (right) { error.setText(" "); HumanPresence.passphraseTyped(gate, byHand); ok.run(); }
                 else { error.setText("wrong passphrase"); wrong.run(); }
             });
         });

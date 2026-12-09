@@ -28,6 +28,7 @@ public final class KeyDisciplineTrial {
 
     public static void main(String[] args) throws Exception {
         Platform.startup(() -> {});
+        TestInput.pretend(leasegate.frame.InputOrigin.DEVICE);
         Platform.setImplicitExit(false);
         go();
     }

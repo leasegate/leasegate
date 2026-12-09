@@ -32,6 +32,7 @@ public final class MouseChoiceTrial {
 
     public static void main(String[] args) throws Exception {
         Platform.startup(() -> {});
+        TestInput.pretend(leasegate.frame.InputOrigin.DEVICE);
         Platform.setImplicitExit(false);
         fx(() -> { chips(); return null; });
         approvalWindow();
@@ -65,13 +66,14 @@ public final class MouseChoiceTrial {
         var w = fx(() -> new ApprovalWindow<>(request(), gate(), longNeedsPass(), GIT, d -> decision[0] = d));
         var scene = fx(() -> {
             var s = w.build();
+            s.getRoot().applyCss();
             var approve = button(s, "F2  Approve");
             check("approval: a fresh window is not armed and its Approve button is disabled", !w.arming.armed && approve.isDisabled());
             check("approval: the suggested anchor is the long-lived app, with the longest duration", w.table.selectedHop().orElse(-1) == 1 && w.chips.selectedMinutes() == 1440);
             check("approval: the passphrase line names the long duration", w.passNeed.isVisible() && w.passNeed.getText().contains("1 day"));
             click(w.chips.chipNodes.get(60));
             click(approve);
-            approve.fire();
+            click(approve);
             check("approval: while it settles, a chip click is swallowed and Approve does nothing", w.chips.selectedMinutes() == 1440 && !w.decided);
             return s;
         });
@@ -91,7 +93,7 @@ public final class MouseChoiceTrial {
             check("approval: the arrow keys still move the duration", w.chips.selectedMinutes() == 60);
             key(scene, KeyCode.UP);
             check("approval: and the anchor", w.table.selectedHop().orElse(-1) == 0);
-            approve.fire();
+            click(approve);
             var d = decision[0] instanceof Optional<?> o ? o.orElse(null) : null;
             check("approval: Approve, clicked once armed, grants what was chosen with the mouse",
                 w.decided && d instanceof Approval.Decision<?> a && a.durationMinutes() == 60 && a.anchor().pid() == ProcessHandle.current().pid());
@@ -105,6 +107,7 @@ public final class MouseChoiceTrial {
             new Items(Set.of("example-org/example-repo"), null), "git"), gate(), RULES, GIT, d -> decision[0] = d));
         var scene = fx(() -> {
             var s = w.build();
+            s.getRoot().applyCss();
             key(s, KeyCode.RIGHT);
             key(s, KeyCode.ESCAPE);
             check("trust: while it settles, an arrow moves nothing and Esc denies nothing", w.chips.selectedMinutes() == 480 && !w.decided);
@@ -116,7 +119,7 @@ public final class MouseChoiceTrial {
             check("trust: a click on a chip selects it, repaints the band and approves nothing",
                 w.chips.selectedMinutes() == 1440 && w.band.getText().contains("1 day") && !w.decided);
             w.passphrase.setText("trial1");
-            button(scene, "F2  Approve").fire();
+            click(button(scene, "F2  Approve"));
             check("trust: Approve with the passphrase grants the clicked duration",
                 w.decided && decision[0] instanceof Optional<?> o && o.orElse(null) instanceof TrustApproval.Decision<?> t && t.minutes() == 1440);
             return null;

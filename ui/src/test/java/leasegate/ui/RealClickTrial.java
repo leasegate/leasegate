@@ -18,6 +18,7 @@ public final class RealClickTrial {
 
     public static void main(String[] args) {
         Platform.startup(() -> {});
+        TestInput.pretend(leasegate.frame.InputOrigin.DEVICE);
         Platform.setImplicitExit(false);
         var shots = args.length > 0 ? args[0] : null;
         approval(shots);

@@ -24,7 +24,9 @@ public final class Parts {
     }
 
     /// A button the keyboard cannot reach: a focused button fires on Space, and a stray Space must not
-    /// answer a window. It wears its key in its label and is clicked with the mouse.
+    /// answer a window. It wears its key in its label and is clicked with the mouse. In a guarded window
+    /// (PhysicalInput) it acts only on a click from this computer's own mouse, never when a program invokes
+    /// it through accessibility automation.
     public static Button button(String text, String color, Runnable action) { return button(text, color, false, action); }
 
     /// The same button as a small chip, as in the proj picker: the colour as a pale tint with the colour itself as the text,
@@ -42,7 +44,7 @@ public final class Parts {
         b.setStyle(base);
         b.setOnMouseEntered(e -> b.setStyle(over));
         b.setOnMouseExited(e -> b.setStyle(base));
-        b.setOnAction(e -> action.run());
+        b.setOnAction(e -> { if (PhysicalInput.allows(b)) action.run(); });
         return b;
     }
 

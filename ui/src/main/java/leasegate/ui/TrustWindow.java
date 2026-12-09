@@ -21,7 +21,10 @@ import leasegate.core.access.*;
 /// One process, and everything it starts, trusted for hours. The whole window takes the colour of
 /// the risk -- green, amber or red -- and changes it as the duration is changed, so how much is
 /// being handed over is seen before anything is read. Approving needs the passphrase, typed into
-/// the box: F2 approves, Esc denies, ←/→ or a click on a chip change the duration. Keys and clicks are ignored until the window has settled (see Arming), and Enter approves nothing: a stray Enter with the passphrase half-typed elsewhere must not grant hours of trust.
+/// the box, unless the gate's `LeaseRules.trustProof` lets a human known to be present approve with F2
+/// alone: F2 approves, Esc denies, ←/→ or a click on a chip change the duration. Keys and clicks are
+/// ignored until the window has settled (see Arming), only this computer's own count (PhysicalInput),
+/// and Enter approves nothing: a stray Enter with the passphrase half-typed elsewhere must not grant hours of trust.
 final class TrustWindow<S extends Scope<S>> {
 
     final TrustApproval.Request<S> r;
@@ -32,10 +35,10 @@ final class TrustWindow<S extends Scope<S>> {
     final DurationChipsView chips = new DurationChipsView(DurationChips.TRUST);
     final GateFrame frame;
     final Stage stage;
-    final VBox root = new VBox(10);
-    final Label band = new Label();
+    final Label band = new Label(), proofLine = ApprovalParts.line(" ", ApprovalParts.GREY);
     final SecretField passphrase = new SecretField();
     final Label error = PassphrasePrompt.errorLabel();
+    VBox root;
     boolean decided;
     Arming arming;
 
@@ -73,11 +76,11 @@ final class TrustWindow<S extends Scope<S>> {
         var armingLine = ApprovalParts.line(" ", ApprovalParts.AMBER);
         arming = new Arming(List.of(approve, deny), armingLine);
         passphrase.setPromptText("passphrase");
-        root.getChildren().addAll(band, name, what,
+        var middle = new VBox(10, band, name, what,
             ApprovalParts.box("command line of the process to be trusted", ProcInfo.commandLine(t.pid())),
             ApprovalParts.box("its working directory", ProcInfo.currentDirectory(t.pid())),
-            asked, ApprovalParts.scope(r.requested(), rules), chips.node(),
-            new VBox(4, ApprovalParts.small("PASSPHRASE", "#777"), passphrase, error),
+            asked, ApprovalParts.scope(r.requested(), rules), chips.node());
+        root = GateFrame.fitted(middle, proofLine, new VBox(4, ApprovalParts.small("PASSPHRASE", "#777"), passphrase, error),
             new HBox(8, approve, deny), armingLine, ApprovalParts.small("←/→ or click: duration · F2 approve (with the passphrase typed above) · Esc deny", "#777"));
         root.setPadding(new Insets(14));
         root.setPrefWidth(660);
@@ -96,7 +99,10 @@ final class TrustWindow<S extends Scope<S>> {
         band.setText(risk.badge + " · " + DurationChips.label(minutes) + " · until "
             + GrantExtend.when(Instant.now().plusSeconds(minutes * 60L)));
         band.setStyle("-fx-background-color: " + risk.accent + "; -fx-text-fill: white; -fx-font-size: 13; -fx-font-weight: bold; -fx-padding: 8 14;");
-        root.setStyle("-fx-background-color: " + risk.tint + ";");
+        if (root != null) root.setStyle("-fx-background-color: " + risk.tint + ";");
+        var rule = rules.trustProof(r.requested(), minutes);
+        var line = rule == Proof.PASSPHRASE ? null : ProofLine.of(rule, rules, r.requested(), minutes, gate.presence());
+        ApprovalWindow.say(proofLine, line == null ? null : line.text(), line == null ? ApprovalParts.GREY : line.color());
     }
 
     /// Other filters of the scene still run after Arming swallows a key, so this one checks too: Esc
@@ -111,10 +117,18 @@ final class TrustWindow<S extends Scope<S>> {
         }
     }
 
+    /// The passphrase, when it is needed or typed anyway; a right one typed by hand starts presence.
     void approve() {
-        if (!arming.armed || decided) return;
-        if (!gate.verify(passphrase.getText())) { error.setText("wrong passphrase"); passphrase.clear(); return; }
-        decide(Optional.of(new TrustApproval.Decision<>(chips.selectedMinutes(), r.requested())));
+        var scene = stage.getScene();
+        if (!arming.armed || decided || !PhysicalInput.gesture(scene)) return;
+        var minutes = chips.selectedMinutes();
+        var needed = ProofLine.needed(rules.trustProof(r.requested(), minutes), gate.presence());
+        var typed = passphrase.getText();
+        if (needed == Proof.PASSPHRASE || !typed.isEmpty()) {
+            if (!gate.verify(typed)) { error.setText(typed.isEmpty() ? "type the passphrase first" : "wrong passphrase"); passphrase.clear(); return; }
+            HumanPresence.passphraseTyped(gate, passphrase.typedByHand());
+        } else if (!PhysicalInput.byHand(scene)) return;
+        decide(Optional.of(new TrustApproval.Decision<>(minutes, r.requested())));
     }
 
     void withdraw() {

@@ -40,6 +40,7 @@ public final class PassphraseGate {
     final Path storePath;
     final Predicate<String> external;
     final ObjectMapper mapper = new ObjectMapper();
+    final Presence presence = new Presence();
     String saltHex;
     String hashHex;
     String kind;
@@ -65,6 +66,11 @@ public final class PassphraseGate {
     public boolean hasPassphrase() { return external != null || hashHex != null; }
 
     public boolean isUnlocked() { return unlocked; }
+
+    /// Whether a human typing this passphrase has been at this computer lately (see Presence). The gate's
+    /// windows start it when the passphrase is typed with this computer's own keys; a gate sets its
+    /// period and idle limit here, and asks for it with `Proof.PRESENCE` in its LeaseRules.
+    public Presence presence() { return presence; }
 
     public static boolean isValidPassphrase(String candidate) {
         return candidate != null && !candidate.isBlank();

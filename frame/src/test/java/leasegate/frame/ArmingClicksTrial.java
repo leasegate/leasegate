@@ -22,6 +22,7 @@ public final class ArmingClicksTrial {
     public static void main(String[] args) {
         Platform.startup(() -> {});
         Platform.setImplicitExit(false);
+        PhysicalInput.source = (e, s) -> InputOrigin.DEVICE;
         var done = new CompletableFuture<Void>();
         Platform.runLater(() -> { try { run(); done.complete(null); } catch (Throwable t) { done.completeExceptionally(t); } });
         done.join();
@@ -36,6 +37,7 @@ public final class ArmingClicksTrial {
         var line = Parts.line(" ", Parts.AMBER);
         var frame = new GateFrame(new Brand("trialgate", "#2e7d32", GateIcons.leasegate()), "a choice");
         var scene = frame.scene(new VBox(chip, approve, line));
+        scene.getRoot().applyCss();
         var arming = new Arming(List.of(approve), line).guard(scene);
 
         click(chip);
@@ -52,8 +54,8 @@ public final class ArmingClicksTrial {
         check("two quiet seconds later it is armed and Approve is enabled", arming.armed && !approve.isDisabled());
         click(chip);
         check("once armed, a click reaches the chip", hits[0] == 1);
-        approve.fire();
-        check("and Approve acts", hits[0] == 101);
+        click(approve);
+        check("and a click on Approve acts", hits[0] == 101);
 
         var band = new VBox(new Label("not under the guard"));
         var other = new Label("plain");
