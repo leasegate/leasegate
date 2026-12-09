@@ -1,0 +1,47 @@
+name: ui-trials
+
+# The approval windows on a real Windows desktop: the caps and anchor suggestion, the click guard while a
+# window settles, choosing the duration and the anchor with the mouse (synthetic events, then the real
+# pointer), and the key discipline of every window. The windows open on the runner's own desktop.
+on:
+  push:
+    branches: ['prp/**']
+    paths: ['frame/**', 'ui/**', 'core/src/main/java/leasegate/core/access/**', 'core/src/test/java/leasegate/core/trial/**', '.github/workflows/ui-trials.yml']
+  workflow_dispatch:
+
+jobs:
+  trials:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: build
+        run: mvn -B -q -DskipTests package dependency:build-classpath -Dmdep.outputFile=target/cp.txt -Dmdep.includeScope=test
+      - name: core trials
+        run: |
+          cp="core/target/test-classes;core/target/classes;$(cat core/target/cp.txt)"
+          java --enable-native-access=ALL-UNNAMED -cp "$cp" leasegate.core.trial.CapsByCategoryTrial
+          java --enable-native-access=ALL-UNNAMED -cp "$cp" leasegate.core.trial.AnchorSuggestionTrial
+      - name: frame ArmingClicksTrial
+        run: java -cp "frame/target/test-classes;frame/target/classes;$(cat frame/target/cp.txt)" leasegate.frame.ArmingClicksTrial
+      - name: ui MouseChoiceTrial
+        run: java --enable-native-access=ALL-UNNAMED -cp "ui/target/test-classes;ui/target/classes;$(cat ui/target/cp.txt)" leasegate.ui.MouseChoiceTrial
+      - name: ui RealClickTrial
+        run: |
+          mkdir -p shots
+          java --enable-native-access=ALL-UNNAMED -cp "ui/target/test-classes;ui/target/classes;$(cat ui/target/cp.txt)" leasegate.ui.RealClickTrial shots/real
+      - name: ui KeyDisciplineTrial
+        run: java --enable-native-access=ALL-UNNAMED -cp "ui/target/test-classes;ui/target/classes;$(cat ui/target/cp.txt)" leasegate.ui.KeyDisciplineTrial
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shots
+          path: shots/
+          if-no-files-found: ignore
