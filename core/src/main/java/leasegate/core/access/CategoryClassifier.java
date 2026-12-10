@@ -1,5 +1,7 @@
 package leasegate.core.access;
 
+import java.util.List;
+
 import static leasegate.core.access.KnownPrograms.*;
 
 /// Classifies one ancestry level into an AnchorCategory. Structural signals decide first --
@@ -22,7 +24,17 @@ public final class CategoryClassifier {
     /// detached PowerShell `Start-Process`. Treating an isolated, unnamed node as an ordinary
     /// process instead degrades to "approvable but may re-prompt on the next invocation" rather
     /// than "cannot be approved at all" -- a real regression is a dead end, not a warning.
+    ///
+    /// A known AI agent is an agent session before anything structural is asked of it: an agent runs
+    /// each command in a shell of its own, so its children are mostly shells and it would otherwise
+    /// read as a terminal host, greyed out, with the approval suggested above it (found in real use,
+    /// 2026-12-10: a chain client < powershell < cmd < claude.exe < cmd < terminal).
     public static AnchorCategory classify(AncestryNode node, int hop, int chainSize, ProcessTree tree) {
+        return classify(node, hop, chainSize, () -> tree.childImageNames(node.pid()));
+    }
+
+    /// The same, told the image names of the node's children (lower-cased file names) instead of a tree.
+    public static AnchorCategory classify(AncestryNode node, int hop, int chainSize, java.util.function.Supplier<List<String>> childImageNames) {
         var name = node.imageName();
         var hasParent = hop + 1 < chainSize;
         var isolatedNode = hop == 0 && chainSize == 1;
@@ -30,12 +42,12 @@ public final class CategoryClassifier {
         if (SESSION_ROOTS.contains(name)) return AnchorCategory.SESSION_ROOT;
         if (!hasParent && !isolatedNode) return AnchorCategory.SESSION_ROOT;
 
-        if (TERMINAL_HOSTS.contains(name) || childrenAreMostlyShells(node.pid(), tree))
+        if (isAgent(node)) return AnchorCategory.AGENT_SESSION;
+
+        if (TERMINAL_HOSTS.contains(name) || childrenAreMostlyShells(childImageNames.get()))
             return AnchorCategory.TERMINAL_HOST;
 
         if (SHELLS.contains(name)) return AnchorCategory.SHELL_OR_TAB;
-
-        if (isAgent(node)) return AnchorCategory.AGENT_SESSION;
 
         return AnchorCategory.ORDINARY_PROCESS;
     }
@@ -44,8 +56,7 @@ public final class CategoryClassifier {
     /// single nested interactive shell (a common, harmless pattern, e.g. a login shell spawning
     /// one interactive one) must not read as a multiplexer. A real terminal host hosting several
     /// independent tabs looks structurally different: several sibling shells, not one in a chain.
-    static boolean childrenAreMostlyShells(long pid, ProcessTree tree) {
-        var children = tree.childImageNames(pid);
+    static boolean childrenAreMostlyShells(List<String> children) {
         if (children.size() < 3) return false;
         var shellChildren = children.stream().filter(SHELLS::contains).count();
         return shellChildren * 2 >= children.size();

@@ -32,6 +32,8 @@ jobs:
           java --enable-native-access=ALL-UNNAMED -cp "$cp" leasegate.core.trial.CapsByCategoryTrial
           java --enable-native-access=ALL-UNNAMED -cp "$cp" leasegate.core.trial.AnchorSuggestionTrial
           java --enable-native-access=ALL-UNNAMED -cp "$cp" leasegate.core.trial.PresenceTrial
+          java --enable-native-access=ALL-UNNAMED -cp "$cp" leasegate.core.trial.AgentRowTrial
+          java --enable-native-access=ALL-UNNAMED -cp "$cp" leasegate.core.trial.CategoryClassifierIsolatedNodeTrial
       - name: frame trials
         if: success() || failure()
         run: |
@@ -47,6 +49,7 @@ jobs:
           java --enable-native-access=ALL-UNNAMED -cp "$cp" leasegate.ui.MouseChoiceTrial
           java --enable-native-access=ALL-UNNAMED -cp "$cp" leasegate.ui.PresenceWindowTrial
           java --enable-native-access=ALL-UNNAMED -cp "$cp" leasegate.ui.FitTrial
+          java --enable-native-access=ALL-UNNAMED -cp "$cp" leasegate.ui.AgentRowWindowTrial
       - name: ui InjectedInputTrial (attacks by a local program)
         if: success() || failure()
         run: java --enable-native-access=ALL-UNNAMED -cp "ui/target/test-classes;ui/target/classes;$(cat ui/target/cp.txt)" leasegate.ui.InjectedInputTrial
@@ -61,6 +64,9 @@ jobs:
       - name: ui KeyDisciplineTrial
         if: success() || failure()
         run: java --enable-native-access=ALL-UNNAMED -cp "ui/target/test-classes;ui/target/classes;$(cat ui/target/cp.txt)" leasegate.ui.KeyDisciplineTrial
+      - name: ui PromptFocusTrial (the passphrase prompt F2 opens)
+        if: success() || failure()
+        run: java --enable-native-access=ALL-UNNAMED -cp "ui/target/test-classes;ui/target/classes;$(cat ui/target/cp.txt)" leasegate.ui.PromptFocusTrial
       - name: ui PresenceRunnerTrial (locks the session last)
         if: success() || failure()
         run: java --enable-native-access=ALL-UNNAMED -cp "ui/target/test-classes;ui/target/classes;$(cat ui/target/cp.txt)" leasegate.ui.PresenceRunnerTrial --lock

@@ -71,8 +71,9 @@ public final class CapsByCategoryTrial {
         System.exit(Checks.summary());
     }
 
-    /// An agent session so busy that its live descendants cap it at zero: the structural suggestion
-    /// passes over it to the tab's shell, while a gate that lets agents run longer gets the agent.
+    /// An agent session busy with 34 processes. Until 0.5 its live descendants capped it at zero and the
+    /// suggestion passed over it; since 0.5.1 breadth only shortens (to 30 minutes at the least), so the
+    /// agent is suggested with the structural caps too, and a gate that lets agents run longer gets it as well.
     static void suggestion(TestScope narrow) {
         var tree = new ProcessTree();
         var now = Instant.now();
@@ -82,8 +83,13 @@ public final class CapsByCategoryTrial {
             node(900_000_103L, "C:\\Users\\someone\\.local\\bin\\claude.exe", now.minus(Duration.ofMinutes(40)), 34),
             node(900_000_104L, "C:\\Windows\\System32\\cmd.exe", now.minus(Duration.ofHours(3)), 35),
             node(900_000_105L, "C:\\Windows\\explorer.exe", now.minus(Duration.ofDays(2)), 80));
-        check("structural caps: the busy agent session (34 processes) is passed over",
-            AnchorSuggestion.suggest(chain, tree) != 2);
+        check("structural caps: the busy agent session (34 processes) is suggested all the same, breadth only shortening it",
+            AnchorSuggestion.suggest(chain, tree) == 2 && DurationCaps.compute(AGENT_SESSION, 1, 34).minutes() == DurationCaps.BREADTH_FLOOR);
+        check("breadth never refuses: 1000 processes under an ordinary program or a shell still earn the floor",
+            DurationCaps.compute(ORDINARY_PROCESS, 1, 1000).minutes() == 30 && DurationCaps.compute(SHELL_OR_TAB, 1, 1000).minutes() == 30
+                && DurationCaps.compute(AGENT_SESSION, 1, 1000).boundBy().contains("1000 processes"));
+        check("what is refused is refused by kind: the desktop and a terminal host, however few they cover",
+            DurationCaps.compute(SESSION_ROOT, 1, 0).minutes() == 0 && DurationCaps.compute(TERMINAL_HOST, 1, 1).minutes() == 0);
         check("the gate's caps: the agent session it lets run longer is suggested",
             AnchorSuggestion.suggest(chain, tree, narrow, AGENT_LONGER) == 2);
         check("a gate with no hook suggests what the structural caps suggest",

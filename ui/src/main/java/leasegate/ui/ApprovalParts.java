@@ -1,5 +1,6 @@
 package leasegate.ui;
 
+import java.util.List;
 import java.util.Optional;
 
 import javafx.scene.Node;
@@ -63,6 +64,20 @@ public final class ApprovalParts {
         l.setWrapText(true);
         l.setStyle("-fx-font-size: 11;");
         return l;
+    }
+
+    /// What an approval anchored at `anchor` covers, in words: how many programs run under it now and of
+    /// which kinds, most frequent first ("claude.exe runs 16 programs now: 6 cmd.exe, 4 node.exe, ...").
+    static String covers(String anchor, List<String> names, int total) {
+        var later = "whatever it starts later is covered too, until it exits.";
+        if (total <= 0) return anchor + " runs no other program now; " + later;
+        var counts = new java.util.LinkedHashMap<String, Integer>();
+        names.forEach(n -> counts.merge(n, 1, Integer::sum));
+        var kinds = counts.entrySet().stream().sorted((a, b) -> b.getValue() - a.getValue()).toList();
+        var shown = kinds.stream().limit(5).map(e -> (e.getValue() > 1 ? e.getValue() + " " : "") + e.getKey()).toList();
+        var rest = total - kinds.stream().limit(5).mapToInt(java.util.Map.Entry::getValue).sum();
+        return anchor + " runs " + total + (total == 1 ? " program" : " programs") + " now (" + String.join(", ", shown)
+            + (rest > 0 ? " and " + rest + " more" : "") + "), all covered by this approval; " + later;
     }
 
     public static Label line(String text, String color) { return Parts.line(text, color); }

@@ -10,6 +10,17 @@ public final class ProcessTree {
 
     /// parent pid -> child pids.
     final Map<Long, List<Long>> kids = new HashMap<>();
+    /// pid -> image path, for a tree described by hand (`of`); a snapshot asks the live process instead.
+    final Map<Long, String> paths = new HashMap<>();
+
+    /// A tree described by hand: each parent pid with its children, and the image paths of those
+    /// children. For trials, and for a gate that learns its processes some other way.
+    public static ProcessTree of(Map<Long, List<Long>> children, Map<Long, String> imagePaths) {
+        var tree = new ProcessTree();
+        tree.kids.putAll(children);
+        tree.paths.putAll(imagePaths);
+        return tree;
+    }
 
     /// On Windows ONE Toolhelp32 snapshot gives every parent pid at once. The portable route below
     /// asks ProcessHandle.parent() of each process, which on Windows takes a snapshot of its own per
@@ -36,10 +47,31 @@ public final class ProcessTree {
     }
 
     public List<String> childImageNames(long pid) {
-        return kids.getOrDefault(pid, List.of()).stream()
-            .map(c -> ProcessHandle.of(c).map(h -> h.info().command().orElse("")).orElse("").toLowerCase())
-            .map(c -> { var i = Math.max(c.lastIndexOf('\\'), c.lastIndexOf('/')); return i < 0 ? c : c.substring(i + 1); })
-            .toList();
+        return kids.getOrDefault(pid, List.of()).stream().map(this::imageName).toList();
+    }
+
+    /// The image names (lower-cased file names) of the live descendants of `pid`, nearest first, at most
+    /// `limit` of them: what an approval anchored there covers now. Empty names (a process that ended) are left out.
+    public List<String> descendantImageNames(long pid, int limit) {
+        var out = new ArrayList<String>();
+        var seen = new HashSet<Long>();
+        seen.add(pid);
+        var queue = new ArrayDeque<Long>();
+        queue.add(pid);
+        while (!queue.isEmpty() && out.size() < limit)
+            for (var c : kids.getOrDefault(queue.poll(), List.of()))
+                if (seen.add(c) && out.size() < limit) {
+                    queue.add(c);
+                    var name = imageName(c);
+                    if (!name.isEmpty()) out.add(name);
+                }
+        return out;
+    }
+
+    String imageName(long pid) {
+        var c = paths.containsKey(pid) ? paths.get(pid).toLowerCase() : ProcessHandle.of(pid).map(h -> h.info().command().orElse("")).orElse("").toLowerCase();
+        var i = Math.max(c.lastIndexOf('\\'), c.lastIndexOf('/'));
+        return i < 0 ? c : c.substring(i + 1);
     }
 
     /// One link of a parent-pid walk, with nothing decorated on yet.

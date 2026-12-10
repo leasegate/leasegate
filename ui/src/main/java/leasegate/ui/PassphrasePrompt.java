@@ -22,11 +22,19 @@ public final class PassphrasePrompt {
     /// a wrong entry re-shows the same dialog with an error rather than closing it, so a mistyped
     /// passphrase does not need a second click to try again.
     public static boolean confirmOnce(PassphraseGate gate, Brand brand, String subtitle, String message) {
+        return confirmOnce(gate, brand, subtitle, message, null);
+    }
+
+    /// The same, opened over `owner` (the window it was asked from): it comes to the front, centred on its
+    /// owner, with the keyboard in the passphrase field, so the next keys typed land there.
+    public static boolean confirmOnce(PassphraseGate gate, Brand brand, String subtitle, String message, javafx.stage.Window owner) {
         var field = new SecretField();
         var error = errorLabel();
         var result = new boolean[] { false };
         var frame = new GateFrame(brand, subtitle).modal();
         var stage = frame.stage;
+        if (owner != null && owner.isShowing()) stage.initOwner(owner);
+        stage.addEventHandler(javafx.stage.WindowEvent.WINDOW_SHOWN, e -> { stage.toFront(); stage.requestFocus(); field.requestFocus(); });
         var confirm = ApprovalParts.button("Enter  Confirm", ApprovalParts.GREEN, () -> {});
         confirm.setOnAction(e -> { if (PhysicalInput.allows(confirm)) check(gate, field, confirm, error, () -> { result[0] = true; stage.close(); }, field::clear); });
         confirm.setDefaultButton(true);

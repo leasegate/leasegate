@@ -18,7 +18,8 @@ public final class KnownPrograms {
         "system", "runtimebroker.exe", "taskhostw.exe", "userinit.exe", "dllhost.exe");
 
     public static final Set<String> TERMINAL_HOSTS = Set.of(
-        "windowsterminal.exe", "tabby.exe", "wt.exe", "mintty.exe", "conemu64.exe", "alacritty.exe", "terminal", "iterm2", "tabby", "warp", "ghostty", "alacritty", "kitty");
+        "windowsterminal.exe", "tabby.exe", "wt.exe", "mintty.exe", "conemu64.exe", "alacritty.exe", "tabs.exe", "fxterm-tabs.exe", "wezterm-gui.exe",
+        "terminal", "iterm2", "tabby", "warp", "ghostty", "alacritty", "kitty", "wezterm-gui");
 
     public static final Set<String> SHELLS = Set.of(
         "cmd.exe", "powershell.exe", "pwsh.exe", "bash.exe", "sh.exe", "zsh.exe", "fish.exe",
@@ -27,9 +28,12 @@ public final class KnownPrograms {
     public static final Set<String> AGENTS = Set.of("claude.exe", "claude");
 
     /// Claude Code's native installer on macOS runs `~/.local/share/claude/versions/<version>`, so
-    /// the image's own name is a version number; the folder is what says what it is.
+    /// the image's own name is a version number; the folder is what says what it is. On Windows, when
+    /// Claude Code updates itself while running, it renames its running program to
+    /// `claude.exe.old.<time>.<pid>`, which is still the same agent session.
     public static boolean isAgent(AncestryNode n) {
-        return AGENTS.contains(n.imageName()) || n.imagePath().replace('\\', '/').contains("/claude/versions/");
+        var name = n.imageName();
+        return AGENTS.contains(name) || name.startsWith("claude.exe.old.") || n.imagePath().replace('\\', '/').contains("/claude/versions/");
     }
 
     private KnownPrograms() {}

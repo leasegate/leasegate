@@ -16,7 +16,7 @@ public final class DurationCaps {
         var minutes = Math.min(byCategory, Math.min(byHops, byDescendants));
         var reason = minutes == byCategory ? "anchor category (" + category + ")"
             : minutes == byHops ? "distance from requesting process (" + hopsFromRequester + " hops)"
-            : "live descendant count (" + descendantCount + ")";
+            : "how much it covers (" + descendantCount + " processes)";
         return new Result(minutes, reason);
     }
 
@@ -39,12 +39,19 @@ public final class DurationCaps {
         return 30;
     }
 
+    /// Breadth shortens, it never refuses: an anchor is refused only for what it is (a session root, a
+    /// terminal host: its category cap is 0), never for how many processes run under it. An AI agent
+    /// always runs many (its shells, servers and jobs are its tools), and so does any busy program;
+    /// covering more only brings the longest duration down, to `BREADTH_FLOOR` at the least. Until 0.5
+    /// 30 or more live descendants made an anchor unselectable.
     static int byDescendantCount(int count) {
         if (count < 2) return 1440;
         if (count < 5) return 120;
-        if (count < 30) return 30;
-        return 0;
+        return BREADTH_FLOOR;
     }
+
+    /// The shortest duration breadth alone can bring an anchor down to: the same as the hop distance's.
+    public static final int BREADTH_FLOOR = 30;
 
     private DurationCaps() {}
 }

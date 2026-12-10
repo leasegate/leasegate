@@ -49,6 +49,10 @@ public final class PresenceWindowTrial {
             key(w.stage.getScene(), KeyCode.F2);
             check("F2 opens the passphrase prompt, which says why", asked.size() == 1 && asked.getFirst().startsWith("Type the passphrase to approve: it has not been typed"));
             check("cancelled, nothing is approved", !w.decided);
+            check("and the window says so in plain words", w.refused.isVisible()
+                && w.refused.getText().equals("Not approved: the passphrase was not typed. F2 to try again, Esc to refuse."));
+            MouseChoiceTrial.click(w.chips.chipNodes.get(30));
+            check("choosing again takes that line away", !w.refused.isVisible());
             TestInput.pretend(InputOrigin.PROGRAM);
             key(w.stage.getScene(), KeyCode.F2);
             check("a program's F2 asks nothing and approves nothing", asked.size() == 1 && !w.decided && PhysicalInput.ignored(w.stage.getScene()) == 1);

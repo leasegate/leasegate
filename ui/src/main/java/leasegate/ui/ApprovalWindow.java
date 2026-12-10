@@ -48,7 +48,8 @@ final class ApprovalWindow<S extends Scope<S>> {
     Arming arming;
     /// Asks the passphrase (subtitle, message): the prompt by default, a stand-in in the trials.
     BiPredicate<String, String> ask;
-    final Label blocked = ApprovalParts.line(" ", ApprovalParts.RED), passNeed = ApprovalParts.line(" ", ApprovalParts.RED);
+    final Label blocked = ApprovalParts.line(" ", ApprovalParts.RED), passNeed = ApprovalParts.line(" ", ApprovalParts.RED),
+        refused = ApprovalParts.line(" ", ApprovalParts.RED), coversLine = ApprovalParts.small(" ", "#555");
 
     ApprovalWindow(Approval.Request<S> r, PassphraseGate passphraseGate, LeaseRules<S> rules, Brand brand, Consumer<Optional<Approval.Decision<S>>> onDecision) {
         this.r = r;
@@ -58,11 +59,11 @@ final class ApprovalWindow<S extends Scope<S>> {
         this.onDecision = onDecision;
         this.keyed = r.kind() == Approval.Kind.KEYED;
         this.table = keyed ? null : new AncestryTableView(AncestryRow.build(r.chain(), r.tree(), r.requested(), rules));
-        this.chips = new DurationChipsView(keyed ? DurationChips.KEYED : DurationChips.ATTESTED).onChange(this::explain);
+        this.chips = new DurationChipsView(keyed ? DurationChips.KEYED : DurationChips.ATTESTED).onChange(this::chosen);
         this.frame = new GateFrame(brand, "approval request: " + (keyed ? "a keyed app" : "a process") + " asks for access")
             .onClose(() -> decide(Optional.empty()));
         this.stage = frame.stage;
-        this.ask = (subtitle, message) -> PassphrasePrompt.confirmOnce(passphraseGate, brand, subtitle, message);
+        this.ask = (subtitle, message) -> PassphrasePrompt.confirmOnce(passphraseGate, brand, subtitle, message, stage);
     }
 
     void show() {
@@ -93,7 +94,7 @@ final class ApprovalWindow<S extends Scope<S>> {
             scroll.setFitToWidth(true);
             scroll.setPrefHeight(Math.min(240, 34 + table.rows.size() * 24));
             scroll.setFocusTraversable(false);
-            middle.getChildren().add(scroll);
+            middle.getChildren().addAll(scroll, coversLine);
             table.onSelectionChange(this::onAnchorChanged);
             var hops = table.selectableHopsAscending();
             var suggested = AnchorSuggestion.suggest(r.chain(), r.tree(), r.requested(), rules);
@@ -101,8 +102,9 @@ final class ApprovalWindow<S extends Scope<S>> {
             onAnchorChanged();
         }
         middle.getChildren().add(chips.node());
+        say(refused, null, ApprovalParts.RED);
         explain();
-        var body = GateFrame.fitted(middle, blocked, passNeed, new HBox(8, approve, deny), armingLine, legend);
+        var body = GateFrame.fitted(middle, blocked, passNeed, refused, new HBox(8, approve, deny), armingLine, legend);
         body.setPadding(new Insets(14));
         body.setPrefWidth(660);
 
@@ -117,6 +119,14 @@ final class ApprovalWindow<S extends Scope<S>> {
         var row = table.selectedHop().map(table.rows::get);
         chips.setCap(row.map(x -> x.cap().minutes()).orElse(0), r.requested().requestedMinutes(),
             row.map(x -> x.cap().boundBy()).orElse(""));
+        coversLine.setText(row.map(x -> ApprovalParts.covers(x.node().imageName(),
+            r.tree().descendantImageNames(x.node().pid(), 200), x.node().descendantCount())).orElse(" "));
+        chosen();
+    }
+
+    /// The human changed the anchor or the duration: what the window said about the last refusal no longer applies.
+    void chosen() {
+        say(refused, null, ApprovalParts.RED);
         explain();
     }
 
@@ -161,6 +171,7 @@ final class ApprovalWindow<S extends Scope<S>> {
     void approve() {
         var scene = stage.getScene();
         if (!arming.armed || decided || asking || !PhysicalInput.gesture(scene)) return;
+        say(refused, null, ApprovalParts.RED);
         var minutes = chips.selectedMinutes();
         if (!explain()) return;
         AncestryNode anchor = null;
@@ -174,7 +185,12 @@ final class ApprovalWindow<S extends Scope<S>> {
         var proof = ProofLine.needed(rules.proof(r.requested(), minutes), passphraseGate.presence());
         if (proof == Proof.PASSPHRASE) {
             asking = true;
-            try { if (!ask.test("confirm this approval", ProofLine.ask(rules, r.requested(), minutes, passphraseGate.presence()))) return; }
+            try {
+                if (!ask.test("confirm this approval", ProofLine.ask(rules, r.requested(), minutes, passphraseGate.presence()))) {
+                    say(refused, "Not approved: the passphrase was not typed. F2 to try again, Esc to refuse.", ApprovalParts.RED);
+                    return;
+                }
+            }
             finally { asking = false; }
         } else if (!PhysicalInput.byHand(scene)) return;
         decide(Optional.of(new Approval.Decision<>(anchor, minutes, cap, r.requested())));
