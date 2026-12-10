@@ -1,12 +1,9 @@
 package leasegate.frame;
 
-import java.awt.image.BaseMultiResolutionImage;
-import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 
-import javax.imageio.ImageIO;
 
 import javafx.scene.image.Image;
 
@@ -20,12 +17,11 @@ public record GateIcons(Class<?> owner, String name) {
     /// The icons of the leasegate library itself, for trials and anything without a set of its own.
     public static GateIcons leasegate() { return new GateIcons(GateIcons.class, "leasegate"); }
 
-    /// The tray picture: 16, 24 and 32 px in one image, so Windows draws the one that matches the
-    /// display scaling (100% 16, 125% and 150% 24, 200% 32) rather than a blurred rescale of one.
-    public java.awt.Image tray(boolean dark) {
-        var variants = new ArrayList<BufferedImage>();
-        for (int s : TRAY) variants.add(awt(dark, s));
-        return new BaseMultiResolutionImage(variants.toArray(new java.awt.Image[0]));
+    /// The tray picture for a spot `size` pixels square: the shipped drawing that is at least that large
+    /// (16, 24 or 32 px, then the 48 and 256), which the tray scales down only when none matches.
+    public Image tray(boolean dark, int size) {
+        for (int s : TRAY) if (s >= size) return fx(dark, s);
+        return fx(dark, size <= 48 ? 48 : 256);
     }
 
     /// For Stage.getIcons(): JavaFX hands Windows the size each place asks for.
@@ -58,10 +54,4 @@ public record GateIcons(Class<?> owner, String name) {
         } catch (IOException e) { throw new IllegalStateException(e); }
     }
 
-    BufferedImage awt(boolean dark, int size) {
-        try (var in = owner.getResourceAsStream(resource(dark, size))) {
-            if (in == null) throw new IllegalStateException("icon missing beside " + owner.getName() + ": " + resource(dark, size));
-            return ImageIO.read(in);
-        } catch (IOException e) { throw new IllegalStateException(e); }
-    }
 }

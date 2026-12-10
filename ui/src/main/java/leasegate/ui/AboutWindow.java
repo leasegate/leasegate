@@ -49,7 +49,7 @@ public final class AboutWindow {
 
     static void open(String url) {
         Thread.ofPlatform().daemon().start(() -> {
-            try { java.awt.Desktop.getDesktop().browse(java.net.URI.create(url)); } catch (Exception e) { }
+            WebLinks.browse(url);
         });
     }
 

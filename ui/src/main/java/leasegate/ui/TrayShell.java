@@ -11,7 +11,9 @@ import javafx.scene.control.MenuItem;
 import javafx.scene.control.SeparatorMenuItem;
 import javafx.stage.Stage;
 
-import leasegate.tray.*;
+import javafx.scene.image.Image;
+import littlejlib.fxtray.FxTray;
+import littlejlib.fxtray.Theme;
 
 import leasegate.frame.*;
 import leasegate.core.LeaseEngine;
@@ -19,7 +21,7 @@ import leasegate.core.access.PassphraseGate;
 import leasegate.core.access.Scope;
 
 /// The tray every gate shares. A left click opens the gate's home window (GateHome); a right click
-/// opens its menu, drawn by JavaFX (leasegate-tray), not by the platform. A gate adds its own items with
+/// opens its menu, drawn by JavaFX (littlejlib-fxtray), not by the platform. A gate adds its own items with
 /// `item`/`addItem` before `install`, keeps them current with `onRefresh`, and says what it guards
 /// with `describe`. The items are plain MenuItems: the popup and the home window both read them.
 public final class TrayShell<S extends Scope<S>> {
@@ -33,7 +35,6 @@ public final class TrayShell<S extends Scope<S>> {
     final List<MenuItem> extraItems = new ArrayList<>();
     final List<Runnable> refreshers = new ArrayList<>();
     final GateHome<S> home;
-    final TrayMenu popup;
     String quitLabel, tagline = "", homepage;
     Runnable beforeQuit = () -> {};
     FxTray icon;
@@ -50,7 +51,6 @@ public final class TrayShell<S extends Scope<S>> {
         this.quitLabel = "Quit " + product();
         this.homepage = "https://github.com/leasegate/" + product();
         this.home = new GateHome<>(this);
-        this.popup = new TrayMenu(brand.icon(), product(), brand.keepCase(), brand.color(), statusLine, this::menu);
         blanketItem = item(blanketLabel(), this::onBlanketModeClicked);
         blanketExtendItem = item("Extend blanket mode…", this::onBlanketExtendClicked);
         revokeItem = item("Revoke every attested approval now", () -> {
@@ -75,7 +75,10 @@ public final class TrayShell<S extends Scope<S>> {
     public GateHome<S> home() { return home; }
 
     public void install() {
-        icon = FxTray.install(brand.icons().tray(TaskbarTheme.isDark()), product(), popup, home::show);
+        icon = FxTray.of(product()).icon(this::picture).color(brand.color()).status(statusLine).items(this::menu)
+            .tooltip(() -> tooltip.isEmpty() ? product() : product() + ": " + tooltip).onClick(home::show)
+            .enterRuns(false);   // a gate's menu never acts on a stray Enter: F2 only
+        if (!icon.install()) throw new UnsupportedOperationException("this desktop has no system tray");
         // Only the tooltip and the icon follow the state while nothing is open. A daemon thread rather
         // than an endless Timeline: a running animation keeps JavaFX's frame clock going (PRP 10).
         ticker = Executors.newSingleThreadScheduledExecutor(r -> Thread.ofPlatform().daemon().name(product() + "-tray").unstarted(r));
@@ -94,47 +97,50 @@ public final class TrayShell<S extends Scope<S>> {
     }
 
     java.util.concurrent.ScheduledExecutorService ticker;
-    final java.util.Map<String, java.awt.Image> pictures = new java.util.HashMap<>();
-    TrayGlow.State shownState;
-    boolean shownDark;
+    final java.util.Map<String, Image> pictures = new java.util.HashMap<>();
+    TrayGlow.State shownState = TrayGlow.State.LOCKED;
     java.util.concurrent.ScheduledFuture<?> laser;
     int frame;
 
     /// The tray icon in the gate's state (TrayGlow): grey while locked, lit while unlocked, and in
-    /// blanket mode lasers running round its edge, drawn on the tray's own daemon thread.
+    /// blanket mode lasers running round its edge, stepped on the tray's own daemon thread.
     void showState() {
-        var dark = TaskbarTheme.isDark();
         var state = passphraseGate.isBlanketModeActive() ? TrayGlow.State.OPEN
             : passphraseGate.isUnlocked() ? TrayGlow.State.ACTIVE : TrayGlow.State.LOCKED;
-        if (state == shownState && dark == shownDark) return;
+        if (state == shownState) return;
         shownState = state;
-        shownDark = dark;
         if (laser != null) { laser.cancel(false); laser = null; }
         if (state == TrayGlow.State.OPEN)
-            laser = ticker.scheduleAtFixedRate(() -> { frame = (frame + 1) % TrayGlow.FRAMES; icon.image(picture(dark, state, frame)); },
+            laser = ticker.scheduleAtFixedRate(() -> Platform.runLater(() -> { frame = (frame + 1) % TrayGlow.FRAMES; icon.refresh(); }),
                 0, TrayGlow.FRAME_MS, TimeUnit.MILLISECONDS);
-        else icon.image(picture(dark, state, 0));
+        else icon.refresh();
     }
 
-    synchronized java.awt.Image picture(boolean dark, TrayGlow.State state, int frame) {
-        return pictures.computeIfAbsent(dark + ":" + state + ":" + frame, k -> TrayGlow.picture(brand.icons().tray(dark), brand.color(), state, dark, frame));
+    /// What the tray draws. A picture of 48 px or more is the menu's header, which shows the plain icon.
+    /// The same Image is returned for the same state, so the tray makes each handle once.
+    Image picture(int size, Theme taskbar) {
+        var dark = taskbar == Theme.DARK;
+        if (size >= 48) return brand.icon();
+        var f = shownState == TrayGlow.State.OPEN ? frame : 0;
+        return pictures.computeIfAbsent(size + ":" + dark + ":" + shownState + ":" + f,
+            k -> TrayGlow.picture(brand.icons().tray(dark, size), size, brand.color(), shownState, dark, f));
     }
 
-    public static MenuItem item(String text, Runnable action) {
+    public static MenuItem item(
         var m = new MenuItem(text);
         m.setMnemonicParsing(false);
         m.setOnAction(e -> action.run());
         return m;
     }
 
-    public void notify(String message) { if (icon != null) icon.message(product(), message); }
+    public void notify(String message) { if (icon != null) icon.balloon(product(), message, false, null); }
 
     /// Changes a menu item's text only when it differs.
     public static void set(MenuItem m, String text) { if (!text.equals(m.getText())) m.setText(text); }
 
     void tick() {
         var line = statusLine.get();
-        if (!line.equals(tooltip)) { tooltip = line; icon.tooltip(product() + ": " + line); }
+        if (!line.equals(tooltip)) { tooltip = line; icon.refresh(); }
         showState();
     }
 
