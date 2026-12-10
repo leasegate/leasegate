@@ -126,7 +126,7 @@ public final class TrayShell<S extends Scope<S>> {
             k -> TrayGlow.picture(brand.icons().tray(dark, size), size, brand.color(), shownState, dark, f));
     }
 
-    public static MenuItem item(
+    public static MenuItem item(String text, Runnable action) {
         var m = new MenuItem(text);
         m.setMnemonicParsing(false);
         m.setOnAction(e -> action.run());
